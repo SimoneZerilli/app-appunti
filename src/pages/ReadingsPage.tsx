@@ -1,10 +1,6 @@
-import { PlaceholderPage } from './PlaceholderPage';
+import { MediaReadingsHub } from './MediaReadingsHub';
 
+/** Vista Letture: libri e manga con layout a griglia poster Figma. */
 export function ReadingsPage() {
-  return (
-    <PlaceholderPage
-      title="Letture"
-      description="Libri e manga con avanzamento di lettura."
-    />
-  );
+  return <MediaReadingsHub defaultTab="libri" />;
 }

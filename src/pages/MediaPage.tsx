@@ -1,10 +1,6 @@
-import { PlaceholderPage } from './PlaceholderPage';
+import { MediaReadingsHub } from './MediaReadingsHub';
 
+/** Vista Media: film, serie e anime con layout a griglia poster Figma. */
 export function MediaPage() {
-  return (
-    <PlaceholderPage
-      title="Media"
-      description="Film, serie TV e anime con stato e valutazione."
-    />
-  );
+  return <MediaReadingsHub defaultTab="tutti" />;
 }

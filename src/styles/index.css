@@ -2,15 +2,31 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* Tema dark di default: l'app è single-user e usa sempre dark mode. */
+/* Palette raffinata Dark Mode ispirata a Linear & Raycast */
 @theme {
-  --color-surface: #0f1115;
-  --color-surface-2: #161a21;
-  --color-surface-3: #1e232c;
-  --color-border-soft: #2a303b;
-  --color-accent: #4f8cff;
+  --color-surface: #0a0c10;
+  --color-surface-2: #10141d;
+  --color-surface-3: #171c28;
+  --color-surface-card: #121620;
+  --color-border-soft: #1e2532;
+  --color-border-highlight: #2a3346;
+  --color-accent: #2563eb;
+  --color-accent-hover: #3b82f6;
 }
 
 body {
-  @apply bg-surface text-zinc-100 antialiased;
+  @apply bg-surface text-zinc-100 antialiased selection:bg-blue-600/30 selection:text-white;
+}
+
+/* Transizioni fluide per strike-through e hover */
+.task-title-strike {
+  position: relative;
+  transition: all 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.task-title-strike.completed {
+  text-decoration: line-through;
+  text-decoration-color: #52525b;
+  color: #71717a;
+  opacity: 0.6;
 }
