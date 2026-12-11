@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useDataStore } from '@/store/dataStore';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { IconTrash, IconRefresh } from '@/components/common/Icons';
 import type { TrashEntity, TrashItem } from '@/lib/types';
 
 const ENTITY_LABELS: Record<TrashEntity, string> = {
@@ -89,9 +90,10 @@ export function TrashPage() {
             variant="danger"
             onClick={handleEmptyTrash}
             disabled={isProcessing}
-            className="self-start sm:self-auto"
+            className="self-start sm:self-auto flex items-center gap-1.5"
           >
-            🗑️ Svuota cestino ({trashItems.length})
+            <IconTrash className="h-4 w-4" />
+            <span>Svuota cestino ({trashItems.length})</span>
           </Button>
         )}
       </div>
@@ -177,9 +179,10 @@ export function TrashPage() {
                     variant="ghost"
                     onClick={() => handleRestore(item.entity, item.id)}
                     disabled={isProcessing}
-                    className="text-xs"
+                    className="text-xs flex items-center gap-1"
                   >
-                    ↩ Ripristina
+                    <IconRefresh className="h-3.5 w-3.5" />
+                    <span>Ripristina</span>
                   </Button>
                   <Button
                     variant="danger"

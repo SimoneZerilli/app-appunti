@@ -68,75 +68,27 @@ export function DashboardPage() {
     return raw.toUpperCase();
   }, []);
 
-  // Task di oggi
-  const todayTasks = useMemo(() => {
+  // Task di oggi o prime task dal backlog se oggi è vuoto
+  const { todayTasks, isFromBacklog } = useMemo(() => {
     const list = tasks.filter((t) => t.list === 'oggi');
     if (list.length > 0) {
-      return [...list].sort((a, b) => {
+      const sorted = [...list].sort((a, b) => {
         if (a.status === 'completata' && b.status !== 'completata') return 1;
         if (a.status !== 'completata' && b.status === 'completata') return -1;
         return a.order - b.order;
       });
+      return { todayTasks: sorted, isFromBacklog: false };
     }
-    // Dati dimostrativi se il database locale è appena inizializzato
-    return [
-      {
-        id: 'mock-1',
-        title: 'Rifinire la dashboard MyLife',
-        priority: 'alta',
-        status: 'da_fare',
-        list: 'oggi',
-        dueDate: '10:30',
-        order: 1,
-        tags: [],
-        links: [],
-        project: { id: 'p1', name: 'MyLife Hub' },
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      },
-      {
-        id: 'mock-2',
-        title: 'Prenotare visita annuale',
-        priority: 'media',
-        status: 'da_fare',
-        list: 'oggi',
-        dueDate: '12:00',
-        order: 2,
-        tags: [],
-        links: [],
-        project: { id: 'p2', name: 'Personale' },
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      },
-      {
-        id: 'mock-3',
-        title: 'Preparare la borsa palestra',
-        priority: 'bassa',
-        status: 'da_fare',
-        list: 'oggi',
-        dueDate: '18:00',
-        order: 3,
-        tags: [],
-        links: [],
-        project: { id: 'p2', name: 'Personale' },
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      },
-      {
-        id: 'mock-4',
-        title: 'Pianificare la settimana',
-        priority: 'media',
-        status: 'completata',
-        list: 'oggi',
-        dueDate: '09:00',
-        order: 4,
-        tags: [],
-        links: [],
-        project: { id: 'p2', name: 'Personale' },
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      },
-    ] as Task[];
+    const backlogList = tasks.filter((t) => t.list === 'backlog');
+    if (backlogList.length > 0) {
+      const sortedBacklog = [...backlogList].sort((a, b) => {
+        if (a.status === 'completata' && b.status !== 'completata') return 1;
+        if (a.status !== 'completata' && b.status === 'completata') return -1;
+        return a.order - b.order;
+      });
+      return { todayTasks: sortedBacklog.slice(0, 4), isFromBacklog: true };
+    }
+    return { todayTasks: [], isFromBacklog: false };
   }, [tasks]);
 
   const todayCompletedCount = useMemo(() => {
@@ -147,19 +99,22 @@ export function DashboardPage() {
     return todayTasks.filter((t) => t.status !== 'completata').length;
   }, [todayTasks]);
 
-  // Task completati in settimana
+  // Task completati in settimana (calcolati realmente)
   const weekTasksCompleted = useMemo(() => {
     const now = new Date();
     const startOfWeek = new Date(now);
     startOfWeek.setDate(now.getDate() - ((now.getDay() + 6) % 7));
     startOfWeek.setHours(0, 0, 0, 0);
 
-    const actual = tasks.filter((t) => {
-      if (t.status !== 'completata' || !t.completedAt) return false;
+    return tasks.filter((t) => {
+      if (t.status !== 'completata') return false;
+      if (!t.completedAt) return true;
       return new Date(t.completedAt) >= startOfWeek;
     }).length;
+  }, [tasks]);
 
-    return actual > 0 ? actual : 24;
+  const totalTasksCompleted = useMemo(() => {
+    return tasks.filter((t) => t.status === 'completata').length;
   }, [tasks]);
 
   // Allenamento di oggi
@@ -168,94 +123,33 @@ export function DashboardPage() {
     return sessions.find((s) => new Date(s.date).toDateString() === todayStr);
   }, [sessions]);
 
-  // Scheda corrente o fallback
+  // Scheda corrente (primo piano dell'utente, se presente)
   const currentPlan = useMemo(() => {
-    if (plans.length > 0) return plans[0];
-    return {
-      id: 'default-plan',
-      name: 'Push Day',
-      notes: 'Petto, spalle & tricipiti',
-      exercises: [
-        { name: 'Panca piana', muscleGroup: 'Petto', sets: 4, reps: '8-10', restSeconds: 90 },
-        { name: 'Shoulder press', muscleGroup: 'Spalle', sets: 3, reps: '10', restSeconds: 90 },
-        { name: 'Dip alle parallele', muscleGroup: 'Tricipiti', sets: 3, reps: '12', restSeconds: 60 },
-        { name: 'Croci ai cavi', muscleGroup: 'Petto', sets: 3, reps: '15', restSeconds: 60 },
-        { name: 'Pushdown tricipiti', muscleGroup: 'Tricipiti', sets: 3, reps: '12', restSeconds: 60 },
-      ],
-      createdAt: new Date().toISOString(),
-    };
+    return plans.length > 0 ? plans[0] : null;
   }, [plans]);
 
-  // Elementi in corso per la sezione "Riprendi da qui"
+  // Libri completati realmente
+  const booksCompleted = useMemo(() => {
+    return readings.filter((r) => r.status === 'completato').length;
+  }, [readings]);
+
+  // Elementi in corso per la sezione "Riprendi da qui" (dati reali)
   const activeReading = useMemo(() => {
-    const found = readings.find((r) => r.status === 'in_corso');
-    if (found) return found;
-    return {
-      id: 'mock-reading',
-      title: 'Atomic Habits',
-      author: 'James Clear',
-      type: 'libro' as const,
-      status: 'in_corso' as const,
-      currentPage: 180,
-      totalPages: 320,
-      links: [],
-      createdAt: new Date().toISOString(),
-    };
+    return readings.find((r) => r.status === 'in_corso') || readings[0] || null;
   }, [readings]);
 
   const activeMediaItem = useMemo(() => {
-    const found = media.find((m) => m.status === 'in_corso');
-    if (found) return found;
-    return {
-      id: 'mock-media',
-      title: 'Severance',
-      type: 'serie' as const,
-      status: 'in_corso' as const,
-      platform: 'Serie TV · Stagione 2',
-      notes: 'Episodio 4 di 10',
-      rating: 9,
-      links: [],
-      createdAt: new Date().toISOString(),
-    };
+    return media.find((m) => m.status === 'in_corso') || media[0] || null;
   }, [media]);
 
-  // Reminder imminenti o fallback
+  // Reminder imminenti reali
   const displayReminders = useMemo(() => {
-    const active = reminders.filter((r) => r.status === 'attivo');
-    if (active.length > 0) {
-      return active.slice(0, 3);
-    }
-    return [
-      {
-        id: 'rem-1',
-        title: 'Bere un bicchiere d’acqua',
-        dueAt: new Date().toISOString(),
-        recurrence: 'giornaliera' as const,
-        status: 'attivo' as const,
-        createdAt: new Date().toISOString(),
-      },
-      {
-        id: 'rem-2',
-        title: 'Rinnovo abbonamento palestra',
-        dueAt: new Date().toISOString(),
-        recurrence: 'mensile' as const,
-        status: 'attivo' as const,
-        createdAt: new Date().toISOString(),
-      },
-    ];
+    return reminders.filter((r) => r.status === 'attivo').slice(0, 3);
   }, [reminders]);
 
   // Toggle stato task rapido con feedback fluido
   const handleToggleTask = async (task: Task) => {
     const nextStatus = task.status === 'completata' ? 'da_fare' : 'completata';
-    if (task.id.startsWith('mock-')) {
-      // Mock toggle in-memory per demo
-      const index = todayTasks.findIndex((t) => t.id === task.id);
-      if (index !== -1) {
-        todayTasks[index].status = nextStatus;
-      }
-      return;
-    }
     await updateTask(task.id, {
       status: nextStatus,
       completedAt: nextStatus === 'completata' ? new Date().toISOString() : null,
@@ -380,7 +274,7 @@ export function DashboardPage() {
         </div>
       </div>
 
-      {/* 2. STATS ROW (3 Top KPI Cards) */}
+      {/* 2. STATS ROW (3 Top KPI Cards reali) */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         {/* Stat 1: Task completate */}
         <div className="rounded-2xl border border-border-soft bg-surface-2 p-5 transition-all hover:border-border-highlight">
@@ -394,7 +288,7 @@ export function DashboardPage() {
           </div>
           <div className="mt-2.5 flex items-center gap-1.5 text-[11px] font-medium text-emerald-400">
             <span className="rounded bg-emerald-500/10 px-1.5 py-0.5 border border-emerald-500/20">
-              +6 rispetto alla scorsa
+              {totalTasksCompleted} completate in totale
             </span>
           </div>
         </div>
@@ -403,32 +297,39 @@ export function DashboardPage() {
         <div className="rounded-2xl border border-border-soft bg-surface-2 p-5 transition-all hover:border-border-highlight">
           <div className="flex items-center gap-2 text-xs text-zinc-400">
             <IconFire className="h-4 w-4 text-orange-400" />
-            <span>Gym streak</span>
+            <span>Allenamenti</span>
           </div>
           <div className="mt-3 flex items-baseline gap-2">
             <span className="text-3xl font-bold tracking-tight text-white">
-              {stats.settimana > 0 ? (stats.settimana >= 4 ? 7 : stats.settimana * 2 + 1) : 7}
+              {sessions.length}
             </span>
-            <span className="text-xs text-zinc-500">giorni di fila</span>
+            <span className="text-xs text-zinc-500">sessioni registrate</span>
           </div>
-          <p className="mt-2.5 text-[11px] text-zinc-500">Il tuo record è 12 giorni</p>
+          <p className="mt-2.5 text-[11px] text-zinc-500">
+            {stats.settimana > 0 ? `${stats.settimana} questa settimana` : 'Nessuna sessione questa settimana'}
+          </p>
         </div>
 
         {/* Stat 3: Libri letti */}
         <div className="rounded-2xl border border-border-soft bg-surface-2 p-5 transition-all hover:border-border-highlight">
           <div className="flex items-center gap-2 text-xs text-zinc-400">
             <IconBook className="h-4 w-4 text-blue-400" />
-            <span>Libri letti</span>
+            <span>Libri & Letture</span>
           </div>
           <div className="mt-3 flex items-baseline gap-2">
-            <span className="text-3xl font-bold tracking-tight text-white">12</span>
-            <span className="text-xs text-zinc-500">quest'anno</span>
+            <span className="text-3xl font-bold tracking-tight text-white">{booksCompleted}</span>
+            <span className="text-xs text-zinc-500">completati</span>
           </div>
           <div className="mt-2.5 space-y-1.5">
             <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-3">
-              <div className="h-full w-2/3 bg-blue-500 rounded-full" />
+              <div
+                className="h-full bg-blue-500 rounded-full transition-all"
+                style={{
+                  width: `${readings.length > 0 ? Math.min(100, Math.round((booksCompleted / readings.length) * 100)) : 0}%`,
+                }}
+              />
             </div>
-            <p className="text-[11px] text-zinc-500">Obiettivo annuale: 18</p>
+            <p className="text-[11px] text-zinc-500">{readings.length} titoli nella tua libreria</p>
           </div>
         </div>
       </div>
@@ -442,13 +343,19 @@ export function DashboardPage() {
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2.5">
                 <IconCheckSquare className="h-4 w-4 text-zinc-400" />
-                <h2 className="text-base font-semibold text-white">Le task di oggi</h2>
+                <h2 className="text-base font-semibold text-white">
+                  {isFromBacklog ? 'Task suggerite (dal Backlog)' : 'Le task di oggi'}
+                </h2>
               </div>
               <span className="rounded-full border border-border-soft bg-surface-3 px-2.5 py-0.5 text-xs text-zinc-400">
-                {todayRemainingCount} da fare
+                {isFromBacklog ? `${todayTasks.length} nel backlog` : `${todayRemainingCount} da fare`}
               </span>
             </div>
-            <p className="mt-1 text-xs text-zinc-500">Un po' di focus, grandi progressi.</p>
+            <p className="mt-1 text-xs text-zinc-500">
+              {isFromBacklog
+                ? 'Nessuna task programmata in Oggi. Ecco le prime attività dal tuo backlog:'
+                : "Un po' di focus, grandi progressi."}
+            </p>
 
             {/* Lista delle task con micro-interazioni di hover e completamento fluido */}
             <div className="mt-4 divide-y divide-border-soft/60">
@@ -472,15 +379,22 @@ export function DashboardPage() {
               ) : (
                 todayTasks.map((task) => {
                   const isDone = task.status === 'completata';
-                  const time =
-                    task.dueDate && task.dueDate.length <= 5
-                      ? task.dueDate
-                      : task.dueDate
-                      ? new Date(task.dueDate).toLocaleTimeString('it-IT', {
-                          hour: '2-digit',
-                          minute: '2-digit',
-                        })
-                      : '12:00';
+                  let time = 'Senza scadenza';
+                  if (task.dueDate) {
+                    if (task.dueDate.length <= 5) {
+                      time = task.dueDate;
+                    } else {
+                      const d = new Date(task.dueDate);
+                      if (!isNaN(d.getTime())) {
+                        const isToday = d.toDateString() === new Date().toDateString();
+                        const isUtcMidnight = d.getUTCHours() === 0 && d.getUTCMinutes() === 0;
+                        time =
+                          isToday && !isUtcMidnight
+                            ? d.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })
+                            : d.toLocaleDateString('it-IT', { day: 'numeric', month: 'short' });
+                      }
+                    }
+                  }
 
                   return (
                     <div
@@ -573,78 +487,131 @@ export function DashboardPage() {
               </Link>
             </div>
 
-            {/* 2 Card affiancate: Libro & Media */}
+            {/* 2 Card affiancate: Libro & Media reali */}
             <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
-              {/* Libro in corso */}
-              <div className="flex items-center gap-3.5 rounded-xl border border-border-soft bg-surface-3/50 p-3.5 transition-all hover:border-zinc-700">
-                {/* Copertina stilizzata Atomic Habits */}
-                <div className="flex h-24 w-18 shrink-0 flex-col justify-between rounded-lg bg-[#f6f3ed] p-2 text-zinc-900 shadow-sm border border-amber-200/40 select-none">
-                  <span className="text-[7px] uppercase font-bold tracking-widest text-zinc-500">
-                    JAMES CLEAR
-                  </span>
-                  <div className="text-[9px] font-extrabold uppercase leading-tight tracking-tight text-zinc-900">
-                    ATOMIC HABITS
-                  </div>
-                  <div className="flex justify-between items-center text-[6px] text-zinc-400">
-                    <span>•••••</span>
-                    <span>•••••</span>
-                  </div>
-                </div>
-
-                <div className="min-w-0 flex-1 space-y-1.5">
-                  <h3 className="text-sm font-semibold text-white line-clamp-1">
-                    {activeReading.title}
-                  </h3>
-                  <p className="text-xs text-zinc-400">{activeReading.author || 'James Clear'}</p>
-                  <span className="inline-block rounded-full bg-blue-950/70 border border-blue-500/30 px-2 py-0.5 text-[10px] font-medium text-blue-400">
-                    In lettura
-                  </span>
-
-                  <div className="pt-1">
-                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-2">
-                      <div className="h-full w-[56%] bg-blue-500 rounded-full" />
+              {/* Libro in corso o card di invito */}
+              {activeReading ? (
+                <div className="flex items-center gap-3.5 rounded-xl border border-border-soft bg-surface-3/50 p-3.5 transition-all hover:border-zinc-700">
+                  {/* Copertina reale o generata */}
+                  {activeReading.coverUrl ? (
+                    <img
+                      src={activeReading.coverUrl}
+                      alt={activeReading.title}
+                      className="h-24 w-18 shrink-0 rounded-lg object-cover shadow-sm border border-border-soft"
+                    />
+                  ) : (
+                    <div className="flex h-24 w-18 shrink-0 flex-col justify-between rounded-lg bg-gradient-to-br from-blue-900/60 to-slate-900 p-2 text-white shadow-sm border border-blue-500/20 select-none">
+                      <span className="text-[7px] uppercase font-bold tracking-widest text-blue-300">
+                        {activeReading.type || 'LIBRO'}
+                      </span>
+                      <div className="text-[9px] font-extrabold line-clamp-2 uppercase leading-tight text-white">
+                        {activeReading.title}
+                      </div>
+                      <div className="text-[7px] text-zinc-400 line-clamp-1">{activeReading.author || ''}</div>
                     </div>
-                    <div className="mt-1 flex justify-between text-[10px] text-zinc-500">
-                      <span>180 / 320 pagine</span>
-                      <span className="font-medium text-zinc-400">56%</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
+                  )}
 
-              {/* Media in corso: Severance */}
-              <div className="flex items-center gap-3.5 rounded-xl border border-border-soft bg-surface-3/50 p-3.5 transition-all hover:border-zinc-700">
-                {/* Copertina stilizzata Severance */}
-                <div className="flex h-24 w-18 shrink-0 flex-col justify-between rounded-lg bg-gradient-to-b from-[#132c2a] to-[#0a1817] p-2 text-emerald-300 shadow-sm border border-emerald-900/50 select-none relative overflow-hidden">
-                  <span className="text-[7px] uppercase font-bold tracking-widest text-emerald-400/80">
-                    A WORK/LIFE SPLIT
-                  </span>
-                  <div className="text-[9px] font-extrabold uppercase tracking-widest text-emerald-200">
-                    SEVERANCE
-                  </div>
-                  <div className="h-6 w-6 rounded-full border border-emerald-500/30 self-center" />
-                </div>
+                  <div className="min-w-0 flex-1 space-y-1.5">
+                    <h3 className="text-sm font-semibold text-white line-clamp-1">
+                      {activeReading.title}
+                    </h3>
+                    <p className="text-xs text-zinc-400">{activeReading.author || 'Autore'}</p>
+                    <span className="inline-block rounded-full bg-blue-950/70 border border-blue-500/30 px-2 py-0.5 text-[10px] font-medium text-blue-400">
+                      {activeReading.status === 'completato' ? 'Completato' : 'In lettura'}
+                    </span>
 
-                <div className="min-w-0 flex-1 space-y-1.5">
-                  <h3 className="text-sm font-semibold text-white line-clamp-1">
-                    {activeMediaItem.title}
-                  </h3>
-                  <p className="text-xs text-zinc-400">{activeMediaItem.platform || 'Serie TV · Stagione 2'}</p>
-                  <span className="inline-block rounded-full bg-emerald-950/70 border border-emerald-500/30 px-2 py-0.5 text-[10px] font-medium text-emerald-400">
-                    In visione
-                  </span>
-
-                  <div className="pt-1">
-                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-2">
-                      <div className="h-full w-[40%] bg-emerald-500 rounded-full" />
-                    </div>
-                    <div className="mt-1 flex justify-between text-[10px] text-zinc-500">
-                      <span>Episodio 4 di 10</span>
-                      <span className="font-medium text-zinc-400">40%</span>
+                    <div className="pt-1">
+                      {activeReading.totalPages ? (
+                        <>
+                          <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-2">
+                            <div
+                              className="h-full bg-blue-500 rounded-full transition-all"
+                              style={{
+                                width: `${Math.min(
+                                  100,
+                                  Math.round(((activeReading.currentPage || 0) / activeReading.totalPages) * 100)
+                                )}%`,
+                              }}
+                            />
+                          </div>
+                          <div className="mt-1 flex justify-between text-[10px] text-zinc-500">
+                            <span>{activeReading.currentPage || 0} / {activeReading.totalPages} pag.</span>
+                            <span className="font-medium text-zinc-400">
+                              {Math.min(
+                                100,
+                                Math.round(((activeReading.currentPage || 0) / activeReading.totalPages) * 100)
+                              )}%
+                            </span>
+                          </div>
+                        </>
+                      ) : (
+                        <p className="text-[10px] text-zinc-500">Pagine non specificate</p>
+                      )}
                     </div>
                   </div>
                 </div>
-              </div>
+              ) : (
+                <Link
+                  to="/letture"
+                  className="flex flex-col items-center justify-center p-6 rounded-xl border border-dashed border-border-soft bg-surface-3/30 hover:border-blue-500/50 hover:bg-surface-3/50 transition-all text-center group"
+                >
+                  <IconBook className="h-6 w-6 text-zinc-500 group-hover:text-blue-400 mb-2 transition-colors" />
+                  <span className="text-xs font-semibold text-zinc-300 group-hover:text-white">Aggiungi lettura</span>
+                  <span className="text-[10px] text-zinc-500 mt-0.5">Traccia libri o manga</span>
+                </Link>
+              )}
+
+              {/* Media in corso o card di invito */}
+              {activeMediaItem ? (
+                <div className="flex items-center gap-3.5 rounded-xl border border-border-soft bg-surface-3/50 p-3.5 transition-all hover:border-zinc-700">
+                  {/* Copertina reale o generata */}
+                  {activeMediaItem.coverUrl ? (
+                    <img
+                      src={activeMediaItem.coverUrl}
+                      alt={activeMediaItem.title}
+                      className="h-24 w-18 shrink-0 rounded-lg object-cover shadow-sm border border-border-soft"
+                    />
+                  ) : (
+                    <div className="flex h-24 w-18 shrink-0 flex-col justify-between rounded-lg bg-gradient-to-br from-emerald-950 to-slate-900 p-2 text-emerald-300 shadow-sm border border-emerald-900/50 select-none relative overflow-hidden">
+                      <span className="text-[7px] uppercase font-bold tracking-widest text-emerald-400/80">
+                        {activeMediaItem.type.toUpperCase()}
+                      </span>
+                      <div className="text-[9px] font-extrabold uppercase line-clamp-2 tracking-wider text-emerald-200">
+                        {activeMediaItem.title}
+                      </div>
+                      <span className="text-[7px] text-zinc-400">{activeMediaItem.platform || ''}</span>
+                    </div>
+                  )}
+
+                  <div className="min-w-0 flex-1 space-y-1.5">
+                    <h3 className="text-sm font-semibold text-white line-clamp-1">
+                      {activeMediaItem.title}
+                    </h3>
+                    <p className="text-xs text-zinc-400">{activeMediaItem.platform || activeMediaItem.type}</p>
+                    <span className="inline-block rounded-full bg-emerald-950/70 border border-emerald-500/30 px-2 py-0.5 text-[10px] font-medium text-emerald-400">
+                      {activeMediaItem.status === 'completato' ? 'Completato' : 'In visione'}
+                    </span>
+
+                    <div className="pt-1">
+                      <p className="text-[11px] text-zinc-400">
+                        {activeMediaItem.rating ? `★ Valutazione: ${activeMediaItem.rating}/10` : 'Nessuna valutazione'}
+                      </p>
+                      {activeMediaItem.notes && (
+                        <p className="text-[10px] text-zinc-500 line-clamp-1 mt-0.5 italic">"{activeMediaItem.notes}"</p>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <Link
+                  to="/media"
+                  className="flex flex-col items-center justify-center p-6 rounded-xl border border-dashed border-border-soft bg-surface-3/30 hover:border-blue-500/50 hover:bg-surface-3/50 transition-all text-center group"
+                >
+                  <IconPlay className="h-6 w-6 text-zinc-500 group-hover:text-blue-400 mb-2 transition-colors" />
+                  <span className="text-xs font-semibold text-zinc-300 group-hover:text-white">Aggiungi film o serie</span>
+                  <span className="text-[10px] text-zinc-500 mt-0.5">Traccia visione e recensioni</span>
+                </Link>
+              )}
             </div>
 
             <p className="mt-4 text-[11px] text-zinc-500">
@@ -662,64 +629,79 @@ export function DashboardPage() {
                 <IconDumbbell className="h-4 w-4 text-blue-400" />
                 <h2 className="text-base font-semibold text-white">Il tuo allenamento</h2>
               </div>
-              <span className="rounded-md border border-blue-500/30 bg-blue-900/40 px-2 py-0.5 text-[11px] font-semibold text-blue-400">
-                OGGI
-              </span>
-            </div>
-
-            <div className="mt-4">
-              <h3 className="text-2xl font-bold tracking-tight text-white">{currentPlan.name}</h3>
-              <p className="text-xs text-zinc-400 mt-0.5">{currentPlan.notes || 'Petto, spalle & tricipiti'}</p>
               {todaySession && (
-                <p className="mt-1 text-[11px] text-emerald-400 font-medium">
-                  ✓ Sessione completata oggi!
-                </p>
+                <span className="rounded-md border border-emerald-500/30 bg-emerald-950/40 px-2 py-0.5 text-[11px] font-semibold text-emerald-400">
+                  FATTO OGGI
+                </span>
               )}
             </div>
 
-            {/* Inset Box: Esercizi & Tempo */}
-            <div className="mt-4 grid grid-cols-2 divide-x divide-border-soft rounded-xl border border-border-soft bg-surface-3/60 p-3 text-xs text-zinc-300">
-              <div className="flex items-center gap-2 px-2">
-                <IconDumbbell className="h-3.5 w-3.5 text-zinc-400" />
-                <span>{currentPlan.exercises.length} esercizi</span>
-              </div>
-              <div className="flex items-center gap-2 px-2">
-                <IconClock className="h-3.5 w-3.5 text-zinc-400" />
-                <span>~55 min</span>
-              </div>
-            </div>
+            {currentPlan ? (
+              <>
+                <div className="mt-4">
+                  <h3 className="text-2xl font-bold tracking-tight text-white">{currentPlan.name}</h3>
+                  <p className="text-xs text-zinc-400 mt-0.5">{currentPlan.notes || 'Routine attiva'}</p>
+                  {todaySession && (
+                    <p className="mt-1 text-[11px] text-emerald-400 font-medium">
+                      ✓ Sessione completata oggi!
+                    </p>
+                  )}
+                </div>
 
-            {/* Preview esercizi */}
-            <p className="mt-3 text-xs text-zinc-400">
-              Panca piana · Shoulder press · +{Math.max(0, currentPlan.exercises.length - 2)}
-            </p>
+                {/* Inset Box: Esercizi & Tempo */}
+                <div className="mt-4 grid grid-cols-2 divide-x divide-border-soft rounded-xl border border-border-soft bg-surface-3/60 p-3 text-xs text-zinc-300">
+                  <div className="flex items-center gap-2 px-2">
+                    <IconDumbbell className="h-3.5 w-3.5 text-zinc-400" />
+                    <span>{currentPlan.exercises.length} esercizi</span>
+                  </div>
+                  <div className="flex items-center gap-2 px-2">
+                    <IconClock className="h-3.5 w-3.5 text-zinc-400" />
+                    <span>~55 min</span>
+                  </div>
+                </div>
 
-            {/* Info recupero */}
-            <div className="mt-3 flex items-center justify-between border-t border-border-soft/60 pt-3 text-xs text-zinc-400">
-              <div className="flex items-center gap-1.5">
-                <IconClock className="h-3.5 w-3.5 text-zinc-500" />
-                <span>Recupero tra le serie</span>
+                {/* Preview esercizi */}
+                {currentPlan.exercises.length > 0 && (
+                  <p className="mt-3 text-xs text-zinc-400">
+                    {currentPlan.exercises.slice(0, 2).map((e) => e.name).join(' · ')}
+                    {currentPlan.exercises.length > 2 && ` · +${currentPlan.exercises.length - 2}`}
+                  </p>
+                )}
+
+                {/* Info recupero */}
+                <div className="mt-3 flex items-center justify-between border-t border-border-soft/60 pt-3 text-xs text-zinc-400">
+                  <div className="flex items-center gap-1.5">
+                    <IconClock className="h-3.5 w-3.5 text-zinc-500" />
+                    <span>Recupero medio</span>
+                  </div>
+                  <span className="font-mono text-xs font-medium text-zinc-300">
+                    {currentPlan.exercises[0]?.restSeconds || 90}s
+                  </span>
+                </div>
+
+                {/* CTA Button: Apri Palestra */}
+                <Link
+                  to="/palestra"
+                  className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 py-3 text-sm font-semibold text-white shadow-lg shadow-blue-600/25 transition-all hover:bg-blue-500 hover:ring-2 hover:ring-blue-400/50 active:scale-[0.98] cursor-pointer"
+                >
+                  <IconPlay className="h-3.5 w-3.5 fill-current" />
+                  <span>Vai alla scheda & Allenati</span>
+                </Link>
+              </>
+            ) : (
+              <div className="mt-4 rounded-xl border border-dashed border-border-soft/80 p-5 text-center">
+                <IconDumbbell className="h-8 w-8 text-blue-400 mx-auto mb-2" />
+                <p className="text-sm font-semibold text-white">Nessuna scheda creata</p>
+                <p className="mt-1 text-xs text-zinc-400">Crea la tua scheda di allenamento per tracciare serie e progressi.</p>
+                <Link
+                  to="/palestra"
+                  className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-blue-500 transition-colors"
+                >
+                  <IconPlus className="h-3 w-3" />
+                  <span>Crea scheda</span>
+                </Link>
               </div>
-              <span className="font-mono text-xs font-medium text-zinc-300">01:30</span>
-            </div>
-
-            {/* CTA Button: Start Session (come da specifica 02 Hover e Pressione) */}
-            <button
-              onClick={() => {
-                if (plans.length > 0) {
-                  setWorkoutForm({
-                    planId: currentPlan.id,
-                    date: new Date().toISOString().slice(0, 10),
-                    notes: '',
-                  });
-                }
-                setModalType('workout');
-              }}
-              className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 py-3 text-sm font-semibold text-white shadow-lg shadow-blue-600/25 transition-all hover:bg-blue-500 hover:ring-2 hover:ring-blue-400/50 active:scale-[0.98] cursor-pointer"
-            >
-              <IconPlay className="h-3.5 w-3.5 fill-current" />
-              <span>Start Session</span>
-            </button>
+            )}
           </section>
 
           {/* Card: Promemoria */}
@@ -734,27 +716,49 @@ export function DashboardPage() {
               </span>
             </div>
 
-            <div className="mt-4 divide-y divide-border-soft/60">
-              {displayReminders.map((reminder, idx) => (
-                <div key={reminder.id} className="py-2.5 first:pt-0 last:pb-0">
-                  <div className="flex items-center gap-2">
-                    <span
-                      className={`h-2 w-2 rounded-full ${
-                        idx === 0 ? 'bg-blue-500' : 'bg-amber-400'
-                      }`}
-                    />
-                    <p className="text-xs font-medium text-zinc-200">{reminder.title}</p>
+            {displayReminders.length === 0 ? (
+              <div className="mt-4 rounded-xl border border-dashed border-border-soft/80 p-5 text-center">
+                <p className="text-xs text-zinc-400">Nessun promemoria attivo.</p>
+                <button
+                  onClick={() => setModalType('reminder')}
+                  className="mt-2.5 inline-flex items-center gap-1 rounded-lg border border-border-soft bg-surface-3 px-3 py-1 text-xs text-zinc-300 hover:text-white"
+                >
+                  <IconPlus className="h-3 w-3" />
+                  <span>Nuovo promemoria</span>
+                </button>
+              </div>
+            ) : (
+              <div className="mt-4 divide-y divide-border-soft/60">
+                {displayReminders.map((reminder, idx) => (
+                  <div key={reminder.id} className="py-2.5 first:pt-0 last:pb-0">
+                    <div className="flex items-center gap-2">
+                      <span
+                        className={`h-2 w-2 rounded-full ${
+                          idx === 0 ? 'bg-blue-500' : 'bg-amber-400'
+                        }`}
+                      />
+                      <p className="text-xs font-medium text-zinc-200">{reminder.title}</p>
+                    </div>
+                    <div className="mt-1 flex items-center gap-3 pl-4 text-[11px] text-zinc-400">
+                      <span className="text-blue-400 font-medium">
+                        {new Date(reminder.dueAt).toLocaleDateString('it-IT', {
+                          day: 'numeric',
+                          month: 'short',
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        })}
+                      </span>
+                      {reminder.recurrence !== 'mai' && (
+                        <span className="flex items-center gap-1 text-zinc-500">
+                          <IconRepeat className="h-3 w-3" />
+                          <span>{reminder.recurrence}</span>
+                        </span>
+                      )}
+                    </div>
                   </div>
-                  <div className="mt-1 flex items-center gap-3 pl-4 text-[11px] text-zinc-400">
-                    <span className="text-blue-400 font-medium">Oggi, 15:00</span>
-                    <span className="flex items-center gap-1 text-zinc-500">
-                      <IconRepeat className="h-3 w-3" />
-                      <span>{reminder.recurrence === 'giornaliera' ? 'Ogni giorno' : 'Mensile'}</span>
-                    </span>
-                  </div>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
 
             <Link
               to="/reminder"

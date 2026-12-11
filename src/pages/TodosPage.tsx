@@ -33,13 +33,15 @@ import {
   IconClose,
   IconSearch,
   IconFolder,
+  IconSort,
 } from '@/components/common/Icons';
-import type { Task, Priorita, ListaTask } from '@/lib/types';
+import type { Task, Priorita, ListaTask, StatoTask } from '@/lib/types';
 
 interface FormState {
   title: string;
   description: string;
   priority: Priorita;
+  status: StatoTask;
   list: ListaTask;
   dueDate: string;
   projectId: string;
@@ -54,6 +56,7 @@ const emptyForm: FormState = {
   title: '',
   description: '',
   priority: 'media',
+  status: 'da_fare',
   list: 'oggi',
   dueDate: '',
   projectId: '',
@@ -64,148 +67,26 @@ const emptyForm: FormState = {
   newLinkLabel: '',
 };
 
-/** Mock tasks per prima visualizzazione se DB è vuoto */
-const INITIAL_MOCK_TASKS: Task[] = [
-  {
-    id: 'mock-1',
-    title: 'Rifinire la dashboard MyLife',
-    description: 'Ultimi dettagli su layout, componenti e stati vuoti.',
-    priority: 'alta',
-    status: 'da_fare',
-    list: 'oggi',
-    dueDate: '2026-11-23T10:30:00.000Z',
-    order: 1,
-    tags: [{ id: 't1', name: 'Design' }],
-    links: [{ id: 'l1', url: 'https://figma.com', label: 'Figma', kind: 'generico' }],
-    project: { id: 'p1', name: 'MyLife Hub' },
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-  },
-  {
-    id: 'mock-2',
-    title: 'Prenotare visita annuale',
-    description: 'Contattare lo studio e confermare la disponibilità.',
-    priority: 'media',
-    status: 'da_fare',
-    list: 'oggi',
-    dueDate: '2026-11-23T12:00:00.000Z',
-    order: 2,
-    tags: [{ id: 't2', name: 'Salute' }],
-    links: [{ id: 'l2', url: 'https://example.com', label: 'Sito web', kind: 'generico' }],
-    project: { id: 'p2', name: 'Personale' },
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-  },
-  {
-    id: 'mock-3',
-    title: 'Preparare la borsa palestra',
-    description: 'Scarpe, borraccia e scheda Push Day.',
-    priority: 'bassa',
-    status: 'da_fare',
-    list: 'oggi',
-    dueDate: '2026-11-23T18:00:00.000Z',
-    order: 3,
-    tags: [{ id: 't3', name: 'Fitness' }],
-    links: [],
-    project: { id: 'p3', name: 'Benessere' },
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-  },
-  {
-    id: 'mock-4',
-    title: 'Leggere 20 pagine di Atomic Habits',
-    description: 'Riprendere da pagina 180. Anche poco conta.',
-    priority: 'bassa',
-    status: 'da_fare',
-    list: 'oggi',
-    dueDate: '2026-11-23T21:00:00.000Z',
-    order: 4,
-    tags: [{ id: 't4', name: 'Lettura' }],
-    links: [],
-    project: { id: 'p4', name: 'Crescita' },
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-  },
-  // Backlog
-  {
-    id: 'mock-5',
-    title: 'Organizzare il weekend',
-    description: 'Idee e posti da salvare per una pausa fuori città.',
-    priority: 'bassa',
-    status: 'da_fare',
-    list: 'backlog',
-    dueDate: '2026-11-28T10:00:00.000Z',
-    order: 5,
-    tags: [{ id: 't5', name: 'Weekend' }],
-    links: [],
-    project: { id: 'p2', name: 'Personale' },
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-  },
-  {
-    id: 'mock-6',
-    title: 'Rivedere la tecnica di panca',
-    description: 'Guarda il tutorial e annota due punti da migliorare.',
-    priority: 'media',
-    status: 'da_fare',
-    list: 'backlog',
-    dueDate: '2026-11-29T11:00:00.000Z',
-    order: 6,
-    tags: [{ id: 't3', name: 'Fitness' }],
-    links: [{ id: 'l3', url: 'https://youtube.com', label: 'YouTube', kind: 'youtube' }],
-    project: { id: 'p3', name: 'Benessere' },
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-  },
-  {
-    id: 'mock-7',
-    title: 'Pianificare le spese di dicembre',
-    description: 'Raccogli le uscite ricorrenti e aggiorna il budget.',
-    priority: 'alta',
-    status: 'da_fare',
-    list: 'backlog',
-    dueDate: '2026-11-30T09:00:00.000Z',
-    order: 7,
-    tags: [{ id: 't6', name: 'Finanze' }],
-    links: [],
-    project: { id: 'p2', name: 'Personale' },
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-  },
-  {
-    id: 'mock-8',
-    title: 'Esplorare idee per MyLife Hub',
-    description: 'Raccogli gli spunti prima del prossimo sprint.',
-    priority: 'bassa',
-    status: 'da_fare',
-    list: 'backlog',
-    dueDate: null,
-    order: 8,
-    tags: [{ id: 't7', name: 'Idee' }],
-    links: [],
-    project: { id: 'p1', name: 'MyLife Hub' },
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-  },
-];
-
 /** Task Card trascinabile con DnD */
 function SortableTaskCardItem({
   task,
   isSelected,
   onSelect,
   onToggle,
+  onStatusChange,
 }: {
   task: Task;
   isSelected: boolean;
   onSelect: () => void;
   onToggle: (e: React.MouseEvent) => void;
+  onStatusChange: (status: StatoTask) => void;
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: task.id,
   });
 
   const isDone = task.status === 'completata';
+  const isInProgress = task.status === 'in_corso';
 
   // Formattazione scadenza stile Figma: "Oggi, 10:30", "Sab, 21 nov", "Senza scadenza"
   const formattedDueDate = useMemo(() => {
@@ -231,6 +112,8 @@ function SortableTaskCardItem({
           ? 'z-20 opacity-60 shadow-xl'
           : isSelected
           ? 'border-blue-500/80 bg-surface-2 ring-1 ring-blue-500/40 shadow-md'
+          : isInProgress
+          ? 'border-blue-500/40 bg-surface-2/95 ring-1 ring-blue-500/20 shadow-xs'
           : 'border-border-soft hover:border-zinc-700/80 hover:bg-surface-2/90'
       }`}
     >
@@ -246,30 +129,72 @@ function SortableTaskCardItem({
           <IconGrip className="h-4 w-4" />
         </button>
 
-        {/* Checkbox rotonda interattiva con animazione */}
+        {/* Checkbox rotonda interattiva con animazione e stato In Corso */}
         <div
           onClick={onToggle}
           className={`mt-0.5 flex h-4.5 w-4.5 shrink-0 cursor-pointer items-center justify-center rounded-full transition-all duration-200 ${
             isDone
               ? 'border border-emerald-500 bg-emerald-500/20 text-emerald-400'
+              : isInProgress
+              ? 'border border-blue-500 bg-blue-500/20 text-blue-400 shadow-[0_0_8px_rgba(59,130,246,0.4)]'
               : 'border border-zinc-600 hover:border-blue-500 hover:scale-105'
           }`}
-          title={isDone ? 'Segna come non fatto' : 'Segna come fatto'}
+          title={isDone ? 'Segna come non fatto' : isInProgress ? 'In corso (clicca per completare)' : 'Segna come fatto'}
         >
-          {isDone && <IconCheck className="h-3 w-3 stroke-[3]" />}
+          {isDone ? (
+            <IconCheck className="h-3 w-3 stroke-[3]" />
+          ) : isInProgress ? (
+            <span className="h-1.5 w-1.5 rounded-full bg-blue-400 animate-pulse" />
+          ) : null}
         </div>
 
         {/* Contenuto Principale Card (Click apre Drawer) */}
         <div className="min-w-0 flex-1 cursor-pointer" onClick={onSelect}>
-          {/* Riga Superiore: Titolo + Badge Priorità */}
+          {/* Riga Superiore: Titolo + Stato In Corso + Badge Priorità */}
           <div className="flex items-center justify-between gap-2">
-            <h4
-              className={`text-sm font-semibold leading-snug transition-all duration-200 ${
-                isDone ? 'text-zinc-500 line-through opacity-60' : 'text-zinc-100'
-              }`}
-            >
-              {task.title}
-            </h4>
+            <div className="flex items-center gap-2 min-w-0 flex-1">
+              <h4
+                className={`text-sm font-semibold leading-snug transition-all duration-200 truncate ${
+                  isDone ? 'text-zinc-500 line-through opacity-60' : 'text-zinc-100'
+                }`}
+              >
+                {task.title}
+              </h4>
+
+              {/* Indicatore interattivo 'In corso' */}
+              {isInProgress && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onStatusChange('completata');
+                  }}
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-blue-500/50 bg-blue-950/70 px-2 py-0.5 text-[10px] font-semibold text-blue-300 hover:bg-blue-900/60 transition-colors shadow-xs"
+                  title="In corso. Clicca per segnare completata"
+                >
+                  <span className="relative flex h-1.5 w-1.5">
+                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-blue-400 opacity-75"></span>
+                    <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-blue-500"></span>
+                  </span>
+                  <span>In corso</span>
+                </button>
+              )}
+
+              {/* Quick button per avviare 'In corso' da 'da_fare' */}
+              {!isDone && !isInProgress && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onStatusChange('in_corso');
+                  }}
+                  className="opacity-0 group-hover:opacity-100 transition-opacity inline-flex shrink-0 items-center gap-1 rounded-full border border-border-soft bg-surface-3 px-1.5 py-0.5 text-[10px] text-zinc-400 hover:border-blue-500/50 hover:text-blue-300"
+                  title="Metti questa attività 'In corso'"
+                >
+                  <span>▶ In corso</span>
+                </button>
+              )}
+            </div>
 
             {/* Pillola Priorità */}
             <span
@@ -365,11 +290,13 @@ export function TodosPage() {
   const [activeTab, setActiveTab] = useState<'oggi' | 'backlog' | 'completate'>('oggi');
   const [isDoubleView, setIsDoubleView] = useState(true);
 
-  // Filtri
+  // Filtri & Ordinamento
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
   const [filtroProgetto, setFiltroProgetto] = useState('tutti');
   const [filtroPriorita, setFiltroPriorita] = useState('tutte');
+  const [filtroStato, setFiltroStato] = useState('tutti');
+  const [sortBy, setSortBy] = useState<'manuale' | 'scadenza_asc' | 'scadenza_desc' | 'priorita'>('manuale');
 
   // Input per inline quick-create in testa a ciascuna colonna
   const [quickTitleOggi, setQuickTitleOggi] = useState('');
@@ -390,9 +317,9 @@ export function TodosPage() {
     fetchProjects().catch(() => {});
   }, [fetchTasks, fetchProjects, setError]);
 
-  // Lista di lavoro: usa le task del DB, o il mock se non ce ne sono ancora
+  // Lista di lavoro reale dal database
   const allTasks = useMemo(() => {
-    return tasks.length > 0 ? tasks : INITIAL_MOCK_TASKS;
+    return tasks;
   }, [tasks]);
 
   // Tag unici
@@ -401,6 +328,30 @@ export function TodosPage() {
     allTasks.forEach((t) => t.tags.forEach((tag) => set.add(tag.name)));
     return Array.from(set).sort();
   }, [allTasks]);
+
+  // Ordinamento flessibile per data scadenza, priorità o ordine manuale
+  const sortList = (items: Task[]) => {
+    if (sortBy === 'manuale') {
+      return [...items].sort((a, b) => a.order - b.order);
+    }
+    return [...items].sort((a, b) => {
+      if (sortBy === 'scadenza_asc') {
+        if (!a.dueDate) return 1;
+        if (!b.dueDate) return -1;
+        return new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime();
+      }
+      if (sortBy === 'scadenza_desc') {
+        if (!a.dueDate) return 1;
+        if (!b.dueDate) return -1;
+        return new Date(b.dueDate).getTime() - new Date(a.dueDate).getTime();
+      }
+      if (sortBy === 'priorita') {
+        const pWeights: Record<string, number> = { alta: 3, media: 2, bassa: 1 };
+        return (pWeights[b.priority] || 0) - (pWeights[a.priority] || 0);
+      }
+      return 0;
+    });
+  };
 
   // Filtro globale
   const filterList = (list: Task[]) => {
@@ -413,6 +364,7 @@ export function TodosPage() {
       }
       if (selectedTag && !t.tags.some((tag) => tag.name === selectedTag)) return false;
       if (filtroPriorita !== 'tutte' && t.priority !== filtroPriorita) return false;
+      if (filtroStato !== 'tutti' && t.status !== filtroStato) return false;
       if (filtroProgetto !== 'tutti') {
         const pId = t.projectId || t.project?.id;
         if (filtroProgetto === 'senza' && pId) return false;
@@ -422,40 +374,39 @@ export function TodosPage() {
     });
   };
 
-  // Liste suddivise
+  // Liste suddivise con ordinamento applicato
   const oggiActiveTasks = useMemo(() => {
-    return filterList(allTasks.filter((t) => t.list === 'oggi' && t.status !== 'completata')).sort(
-      (a, b) => a.order - b.order
-    );
-  }, [allTasks, searchQuery, selectedTag, filtroPriorita, filtroProgetto]);
+    return sortList(filterList(allTasks.filter((t) => t.list === 'oggi' && t.status !== 'completata')));
+  }, [allTasks, searchQuery, selectedTag, filtroPriorita, filtroStato, filtroProgetto, sortBy]);
 
   const oggiCompletedTasks = useMemo(() => {
-    return filterList(allTasks.filter((t) => t.list === 'oggi' && t.status === 'completata')).sort(
-      (a, b) => a.order - b.order
-    );
-  }, [allTasks, searchQuery, selectedTag, filtroPriorita, filtroProgetto]);
+    return sortList(filterList(allTasks.filter((t) => t.list === 'oggi' && t.status === 'completata')));
+  }, [allTasks, searchQuery, selectedTag, filtroPriorita, filtroStato, filtroProgetto, sortBy]);
 
   const backlogActiveTasks = useMemo(() => {
-    return filterList(allTasks.filter((t) => t.list === 'backlog' && t.status !== 'completata')).sort(
-      (a, b) => a.order - b.order
-    );
-  }, [allTasks, searchQuery, selectedTag, filtroPriorita, filtroProgetto]);
+    return sortList(filterList(allTasks.filter((t) => t.list === 'backlog' && t.status !== 'completata')));
+  }, [allTasks, searchQuery, selectedTag, filtroPriorita, filtroStato, filtroProgetto, sortBy]);
 
-  // Conteggi totali per tab
-  const totalOggiCount = allTasks.filter((t) => t.list === 'oggi').length;
-  const totalBacklogCount = allTasks.filter((t) => t.list === 'backlog').length;
+  const allCompletedTasks = useMemo(() => {
+    return sortList(filterList(allTasks.filter((t) => t.status === 'completata')));
+  }, [allTasks, searchQuery, selectedTag, filtroPriorita, filtroStato, filtroProgetto, sortBy]);
+
+  // Conteggi totali per tab (escludono o mostrano coerentemente attivi vs completate)
+  const totalOggiCount = allTasks.filter((t) => t.list === 'oggi' && t.status !== 'completata').length;
+  const totalBacklogCount = allTasks.filter((t) => t.list === 'backlog' && t.status !== 'completata').length;
+  const totalCompletedCount = allTasks.filter((t) => t.status === 'completata').length;
 
   // Toggle rapido completamento task
   const handleToggleTask = async (task: Task) => {
-    const nextStatus = task.status === 'completata' ? 'da_fare' : 'completata';
-    if (task.id.startsWith('mock-')) {
-      const idx = INITIAL_MOCK_TASKS.findIndex((t) => t.id === task.id);
-      if (idx !== -1) {
-        INITIAL_MOCK_TASKS[idx].status = nextStatus;
-        // Forziamo un re-render via store o set
-      }
-      return;
-    }
+    const nextStatus: StatoTask = task.status === 'completata' ? 'da_fare' : 'completata';
+    await updateTask(task.id, {
+      status: nextStatus,
+      completedAt: nextStatus === 'completata' ? new Date().toISOString() : null,
+    });
+  };
+
+  // Cambio esplicito di stato (da_fare / in_corso / completata)
+  const handleStatusChange = async (task: Task, nextStatus: StatoTask) => {
     await updateTask(task.id, {
       status: nextStatus,
       completedAt: nextStatus === 'completata' ? new Date().toISOString() : null,
@@ -468,6 +419,7 @@ export function TodosPage() {
     await createTask({
       title: title.trim(),
       priority: 'media',
+      status: 'da_fare',
       list,
       dueDate: list === 'oggi' ? new Date().toISOString() : null,
     });
@@ -480,6 +432,7 @@ export function TodosPage() {
     setEditingTask(null);
     setForm({
       ...emptyForm,
+      status: 'da_fare',
       list: activeTab === 'backlog' ? 'backlog' : 'oggi',
       dueDate: new Date().toISOString().slice(0, 16),
     });
@@ -492,6 +445,7 @@ export function TodosPage() {
       title: task.title,
       description: task.description ?? '',
       priority: task.priority,
+      status: task.status,
       list: task.list,
       dueDate: task.dueDate ? new Date(task.dueDate).toISOString().slice(0, 16) : '',
       projectId: task.projectId || task.project?.id || '',
@@ -511,8 +465,9 @@ export function TodosPage() {
       title: form.title.trim(),
       description: form.description.trim() || null,
       priority: form.priority,
+      status: form.status,
       list: form.list,
-      dueDate: form.dueDate ? new Date(form.dueDate).toISOString() : null,
+      dueDate: form.dueDate && !isNaN(new Date(form.dueDate).getTime()) ? new Date(form.dueDate).toISOString() : null,
       projectId: form.projectId || null,
       tagNames: form.tagNames,
       links: form.links.filter((l) => l.url.trim()),
@@ -573,9 +528,12 @@ export function TodosPage() {
         {/* Tab switcher */}
         <div className="flex items-center gap-1.5 text-xs">
           <button
-            onClick={() => setActiveTab('oggi')}
+            onClick={() => {
+              setActiveTab('oggi');
+              setIsDoubleView(false);
+            }}
             className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-medium transition-all ${
-              activeTab === 'oggi'
+              activeTab === 'oggi' && !isDoubleView
                 ? 'bg-surface-3 text-white border border-border-soft shadow-xs'
                 : 'text-zinc-400 hover:text-zinc-200 hover:bg-surface-3/50'
             }`}
@@ -586,9 +544,12 @@ export function TodosPage() {
             </span>
           </button>
           <button
-            onClick={() => setActiveTab('backlog')}
+            onClick={() => {
+              setActiveTab('backlog');
+              setIsDoubleView(false);
+            }}
             className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-medium transition-all ${
-              activeTab === 'backlog'
+              activeTab === 'backlog' && !isDoubleView
                 ? 'bg-surface-3 text-white border border-border-soft shadow-xs'
                 : 'text-zinc-400 hover:text-zinc-200 hover:bg-surface-3/50'
             }`}
@@ -607,6 +568,9 @@ export function TodosPage() {
             }`}
           >
             <span>Completate</span>
+            <span className="rounded bg-emerald-500/15 px-1.5 py-0.2 text-[10px] font-mono text-emerald-400">
+              {totalCompletedCount}
+            </span>
           </button>
         </div>
 
@@ -615,9 +579,14 @@ export function TodosPage() {
           <span className="hidden sm:inline">Vista doppia</span>
           <div className="flex items-center rounded-lg border border-border-soft bg-surface-3/80 p-0.5">
             <button
-              onClick={() => setIsDoubleView(true)}
+              onClick={() => {
+                if (activeTab === 'completate') setActiveTab('oggi');
+                setIsDoubleView(true);
+              }}
               className={`rounded p-1 transition-colors ${
-                isDoubleView ? 'bg-surface-2 text-white shadow-xs' : 'text-zinc-500 hover:text-zinc-300'
+                isDoubleView && activeTab !== 'completate'
+                  ? 'bg-surface-2 text-white shadow-xs'
+                  : 'text-zinc-500 hover:text-zinc-300'
               }`}
               title="Vista affiancata a due colonne"
             >
@@ -626,7 +595,9 @@ export function TodosPage() {
             <button
               onClick={() => setIsDoubleView(false)}
               className={`rounded p-1 transition-colors ${
-                !isDoubleView ? 'bg-surface-2 text-white shadow-xs' : 'text-zinc-500 hover:text-zinc-300'
+                !isDoubleView || activeTab === 'completate'
+                  ? 'bg-surface-2 text-white shadow-xs'
+                  : 'text-zinc-500 hover:text-zinc-300'
               }`}
               title="Vista a colonna singola"
             >
@@ -705,16 +676,96 @@ export function TodosPage() {
           <option value="media">Media</option>
           <option value="bassa">Bassa</option>
         </select>
+
+        {/* Dropdown Filtro Stato */}
+        <select
+          value={filtroStato}
+          onChange={(e) => setFiltroStato(e.target.value)}
+          className="rounded-lg border border-border-soft bg-surface-2 px-2.5 py-1.5 text-xs text-zinc-300 focus:border-blue-500 focus:outline-none"
+        >
+          <option value="tutti">Tutti gli stati</option>
+          <option value="da_fare">Da fare</option>
+          <option value="in_corso">In corso</option>
+          <option value="completata">Completata</option>
+        </select>
+
+        {/* Dropdown Ordinamento (anche per data di scadenza) */}
+        <div className="flex items-center gap-1.5 rounded-lg border border-border-soft bg-surface-2 px-2 py-1 text-xs text-zinc-300">
+          <IconSort className="h-3.5 w-3.5 text-zinc-400 shrink-0" />
+          <select
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value as any)}
+            className="bg-transparent text-xs text-zinc-300 focus:outline-none cursor-pointer"
+          >
+            <option value="manuale">Ordine: Manuale (trascina)</option>
+            <option value="scadenza_asc">Scadenza: più vicina</option>
+            <option value="scadenza_desc">Scadenza: più lontana</option>
+            <option value="priorita">Priorità: Alta → Bassa</option>
+          </select>
+        </div>
       </div>
 
-      {/* 4. LAYOUT DUE COLONNE (OGGI vs BACKLOG) */}
+      {/* 4. LAYOUT COLONNE (OGGI vs BACKLOG oppure COMPLETATE) */}
+      {activeTab === 'completate' ? (
+        <section className="mx-auto max-w-2xl space-y-3">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <span className="h-2 w-2 rounded-full bg-emerald-500"></span>
+              <h3 className="text-sm font-semibold text-white">Tutte le attività completate</h3>
+              <span className="rounded bg-surface-3 px-1.5 py-0.2 text-[10px] font-mono text-zinc-400 border border-border-soft">
+                {allCompletedTasks.length}
+              </span>
+            </div>
+          </div>
+
+          {allCompletedTasks.length === 0 ? (
+            <EmptyState
+              title="Nessuna attività completata"
+              description="Le task che completerai da Oggi o Backlog appariranno qui."
+            />
+          ) : (
+            <div className="divide-y divide-border-soft/60 rounded-xl border border-border-soft bg-surface-2">
+              {allCompletedTasks.map((t) => (
+                <div
+                  key={t.id}
+                  onClick={() => openEditDrawer(t)}
+                  className="flex items-center justify-between gap-3 p-3.5 text-xs cursor-pointer hover:bg-surface-3/40 transition-colors"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleToggleTask(t);
+                      }}
+                      className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-emerald-500 bg-emerald-500/20 text-emerald-400"
+                      title="Segna come da fare"
+                    >
+                      <IconCheck className="h-3 w-3" />
+                    </button>
+                    <div className="min-w-0">
+                      <p className="font-medium text-zinc-400 line-through truncate">{t.title}</p>
+                      <p className="text-[11px] text-zinc-500">
+                        {t.list === 'oggi' ? 'Oggi' : 'Backlog'}
+                        {t.project?.name ? ` · ${t.project.name}` : ''}
+                      </p>
+                    </div>
+                  </div>
+                  <span className="shrink-0 rounded bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 text-[10px] font-medium text-emerald-400">
+                    Completata
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      ) : (
       <div
         className={`grid gap-6 ${
           isDoubleView ? 'grid-cols-1 lg:grid-cols-2' : 'grid-cols-1 max-w-2xl mx-auto'
         }`}
       >
         {/* ===== COLONNA 1: IN PROGRAMMA PER OGGI ===== */}
-        {(isDoubleView || activeTab === 'oggi' || activeTab === 'completate') && (
+        {(isDoubleView || activeTab === 'oggi') && (
           <section className="space-y-3">
             {/* Intestazione Colonna Oggi */}
             <div className="flex items-center justify-between">
@@ -781,6 +832,7 @@ export function TodosPage() {
                           e.stopPropagation();
                           handleToggleTask(t);
                         }}
+                        onStatusChange={(status) => handleStatusChange(t, status)}
                       />
                     ))
                   )}
@@ -927,6 +979,7 @@ export function TodosPage() {
                           e.stopPropagation();
                           handleToggleTask(t);
                         }}
+                        onStatusChange={(status) => handleStatusChange(t, status)}
                       />
                     ))
                   )}
@@ -941,6 +994,7 @@ export function TodosPage() {
           </section>
         )}
       </div>
+      )}
 
       {/* 5. FOOTER SHORTCUTS HELPER */}
       <div className="flex items-center justify-between border-t border-border-soft/60 pt-4 text-[11px] text-zinc-500">
@@ -1079,6 +1133,56 @@ export function TodosPage() {
                     }`}
                   >
                     <span>Backlog</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Stato dell'attività (Da fare / In corso / Completata) */}
+              <div>
+                <label className="block text-[10px] font-semibold uppercase tracking-wider text-zinc-500 mb-1.5">
+                  Stato dell'attività
+                </label>
+                <div className="grid grid-cols-3 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setForm({ ...form, status: 'da_fare' })}
+                    className={`flex items-center justify-center gap-1.5 rounded-xl border py-2 text-xs font-medium transition-all ${
+                      form.status === 'da_fare'
+                        ? 'border-zinc-500 bg-surface-3 text-white ring-1 ring-zinc-500/50 shadow-xs'
+                        : 'border-border-soft bg-surface-3/50 text-zinc-400 hover:text-zinc-200'
+                    }`}
+                  >
+                    <span className="h-2 w-2 rounded-full border border-zinc-500" />
+                    <span>Da fare</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setForm({ ...form, status: 'in_corso' })}
+                    className={`flex items-center justify-center gap-1.5 rounded-xl border py-2 text-xs font-semibold transition-all ${
+                      form.status === 'in_corso'
+                        ? 'border-blue-500 bg-blue-950/70 text-blue-300 ring-1 ring-blue-500/50 shadow-md shadow-blue-500/20'
+                        : 'border-border-soft bg-surface-3/50 text-zinc-400 hover:text-zinc-200'
+                    }`}
+                  >
+                    <span className="relative flex h-2 w-2">
+                      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-blue-400 opacity-75"></span>
+                      <span className="relative inline-flex h-2 w-2 rounded-full bg-blue-500"></span>
+                    </span>
+                    <span>In corso</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setForm({ ...form, status: 'completata' })}
+                    className={`flex items-center justify-center gap-1.5 rounded-xl border py-2 text-xs font-medium transition-all ${
+                      form.status === 'completata'
+                        ? 'border-emerald-500 bg-emerald-950/70 text-emerald-300 ring-1 ring-emerald-500/50 shadow-xs'
+                        : 'border-border-soft bg-surface-3/50 text-zinc-400 hover:text-zinc-200'
+                    }`}
+                  >
+                    <IconCheck className="h-3.5 w-3.5 text-emerald-400 stroke-[2.5]" />
+                    <span>Completata</span>
                   </button>
                 </div>
               </div>

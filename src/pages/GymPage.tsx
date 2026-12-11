@@ -1,6 +1,8 @@
 import { useEffect, useState, useMemo, useRef } from 'react';
 import { useDataStore } from '@/store/dataStore';
 import { useUiStore } from '@/store/uiStore';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { compressImageFile } from '@/lib/imageUtils';
 import {
   IconDumbbell,
   IconClock,
@@ -11,200 +13,18 @@ import {
   IconDotsHorizontal,
   IconClose,
   IconTrendingUp,
+  IconTrash,
+  IconImage,
 } from '@/components/common/Icons';
-import type { WorkoutPlan } from '@/lib/types';
-
-// Schede dimostrative predefinite conformi al design di Figma
-const INITIAL_FIGMA_PLANS: WorkoutPlan[] = [
-  {
-    id: 'plan-spinta',
-    name: 'Spinta',
-    notes: 'Petto-Tricipiti',
-    createdAt: new Date().toISOString(),
-    exercises: [
-      {
-        id: 'e1',
-        name: 'Panca piana bilanciere',
-        muscleGroup: 'Bilanciere · Petto',
-        sets: 4,
-        reps: '8-10',
-        weight: 60,
-        restSeconds: 90,
-        youtubeUrl: 'https://youtube.com',
-      },
-      {
-        id: 'e2',
-        name: 'Distensioni manubri inclinata',
-        muscleGroup: 'Manubri · Petto alto',
-        sets: 3,
-        reps: '10-12',
-        weight: 22,
-        restSeconds: 90,
-        youtubeUrl: 'https://youtube.com',
-      },
-      {
-        id: 'e3',
-        name: 'Shoulder press',
-        muscleGroup: 'Manubri · Spalle',
-        sets: 3,
-        reps: '10',
-        weight: 16,
-        restSeconds: 90,
-        youtubeUrl: 'https://youtube.com',
-      },
-      {
-        id: 'e4',
-        name: 'Alzate laterali',
-        muscleGroup: 'Manubri · Deltoidi',
-        sets: 3,
-        reps: '12-15',
-        weight: 8,
-        restSeconds: 60,
-        youtubeUrl: 'https://youtube.com',
-      },
-      {
-        id: 'e5',
-        name: 'Push-down al cavo',
-        muscleGroup: 'Cavo · Tricipiti',
-        sets: 3,
-        reps: '12-15',
-        weight: 20,
-        restSeconds: 60,
-        youtubeUrl: 'https://youtube.com',
-      },
-    ],
-  },
-  {
-    id: 'plan-trazione',
-    name: 'Trazione',
-    notes: 'Dorso-Bicipiti',
-    createdAt: new Date().toISOString(),
-    exercises: [
-      {
-        id: 'e6',
-        name: 'Lat machine presa larga',
-        muscleGroup: 'Cavo · Dorso',
-        sets: 4,
-        reps: '8-10',
-        weight: 55,
-        restSeconds: 90,
-      },
-      {
-        id: 'e7',
-        name: 'Pulley basso',
-        muscleGroup: 'Cavo · Dorso',
-        sets: 3,
-        reps: '10',
-        weight: 45,
-        restSeconds: 90,
-      },
-      {
-        id: 'e8',
-        name: 'Rematore manubrio',
-        muscleGroup: 'Manubri · Dorso',
-        sets: 3,
-        reps: '10',
-        weight: 20,
-        restSeconds: 90,
-      },
-      {
-        id: 'e9',
-        name: 'Face pull',
-        muscleGroup: 'Cavo · Spalle post.',
-        sets: 3,
-        reps: '15',
-        weight: 15,
-        restSeconds: 60,
-      },
-      {
-        id: 'e10',
-        name: 'Curl bilanciere',
-        muscleGroup: 'Bilanciere · Bicipiti',
-        sets: 3,
-        reps: '10',
-        weight: 25,
-        restSeconds: 60,
-      },
-      {
-        id: 'e11',
-        name: 'Hammer curl',
-        muscleGroup: 'Manubri · Braccia',
-        sets: 3,
-        reps: '12',
-        weight: 12,
-        restSeconds: 60,
-      },
-    ],
-  },
-  {
-    id: 'plan-gambe',
-    name: 'Gambe',
-    notes: 'Quadricipiti-Femorali',
-    createdAt: new Date().toISOString(),
-    exercises: [
-      {
-        id: 'e12',
-        name: 'Squat bilanciere',
-        muscleGroup: 'Bilanciere · Gambe',
-        sets: 4,
-        reps: '6-8',
-        weight: 80,
-        restSeconds: 120,
-      },
-      {
-        id: 'e13',
-        name: 'Leg press 45°',
-        muscleGroup: 'Macchina · Quadricipiti',
-        sets: 3,
-        reps: '10',
-        weight: 140,
-        restSeconds: 90,
-      },
-      {
-        id: 'e14',
-        name: 'Leg extension',
-        muscleGroup: 'Macchina · Quadricipiti',
-        sets: 3,
-        reps: '12',
-        weight: 40,
-        restSeconds: 60,
-      },
-      {
-        id: 'e15',
-        name: 'Leg curl sdraiato',
-        muscleGroup: 'Macchina · Femorali',
-        sets: 3,
-        reps: '10',
-        weight: 35,
-        restSeconds: 60,
-      },
-      {
-        id: 'e16',
-        name: 'Hip thrust',
-        muscleGroup: 'Bilanciere · Glutei',
-        sets: 3,
-        reps: '10',
-        weight: 90,
-        restSeconds: 90,
-      },
-      {
-        id: 'e17',
-        name: 'Calf raise in piedi',
-        muscleGroup: 'Macchina · Polpacci',
-        sets: 4,
-        reps: '15',
-        weight: 50,
-        restSeconds: 45,
-      },
-    ],
-  },
-];
+import type { WorkoutPlan, WorkoutExercise, CompletedExercise } from '@/lib/types';
 
 interface LiveSetState {
   weight: number;
   reps: number;
   done: boolean;
 }
+
+const STORAGE_DRAFT_KEY = 'gym_live_session_draft';
 
 export function GymPage() {
   const {
@@ -213,49 +33,72 @@ export function GymPage() {
     stats,
     fetchGym,
     savePlan,
+    deletePlan,
     createSession,
+    deleteSession,
   } = useDataStore();
   const setError = useUiStore((s) => s.setError);
 
   // Scheda attualmente selezionata nella vista
-  const [selectedPlanId, setSelectedPlanId] = useState<string>('plan-spinta');
+  const [selectedPlanId, setSelectedPlanId] = useState<string>('');
 
   // Modale Sessione Live
   const [liveSessionOpen, setLiveSessionOpen] = useState(false);
   const [currentExerciseIndex, setCurrentExerciseIndex] = useState(0);
   const [exerciseSetsState, setExerciseSetsState] = useState<Record<string, LiveSetState[]>>({});
-  const [sessionNotes, setSessionNotes] = useState('Scapole addotte. Movimento lento e controllato.');
+  const [sessionNotes, setSessionNotes] = useState('');
+  const [confirmDraftCloseOpen, setConfirmDraftCloseOpen] = useState(false);
 
   // Cronometro sessione live (Elapsed time)
-  const [sessionElapsedSeconds, setSessionElapsedSeconds] = useState(1122); // 18:42 default
+  const [sessionElapsedSeconds, setSessionElapsedSeconds] = useState(0);
   const sessionTimerRef = useRef<NodeJS.Timeout | null>(null);
 
-  // Timer Recupero Flottante (Rest Timer)
+  // Timer Recupero & Plank Flottante
+  const [timerMode, setTimerMode] = useState<'recupero' | 'plank'>('recupero');
   const [restSecondsLeft, setRestSecondsLeft] = useState(90);
   const [restTimerRunning, setRestTimerRunning] = useState(false);
+  const [timerWidgetVisible, setTimerWidgetVisible] = useState(false);
   const restTimerRef = useRef<NodeJS.Timeout | null>(null);
 
-  // Modale Nuova Scheda
-  const [createPlanModalOpen, setCreatePlanModalOpen] = useState(false);
-  const [newPlanName, setNewPlanName] = useState('');
-  const [newPlanNotes, setNewPlanNotes] = useState('');
+  // Bozza salvata in localStorage
+  const [savedDraft, setSavedDraft] = useState<any>(null);
+
+  // Modale Gestione Scheda (Modifica/Crea con aggiunta all'inizio e riordino)
+  const [editPlanModalOpen, setEditPlanModalOpen] = useState(false);
+  const [editingPlanTarget, setEditingPlanTarget] = useState<WorkoutPlan | null>(null);
+  const [planFormName, setPlanFormName] = useState('');
+  const [planFormNotes, setPlanFormNotes] = useState('');
+  const [planFormExercises, setPlanFormExercises] = useState<WorkoutExercise[]>([]);
+
+  // Modale Storico Sessioni
+  const [historyModalOpen, setHistoryModalOpen] = useState(false);
 
   useEffect(() => {
     fetchGym().catch(() => setError('Impossibile caricare i dati palestra'));
+
+    // Controllo bozza salvata
+    try {
+      const draftJson = localStorage.getItem(STORAGE_DRAFT_KEY);
+      if (draftJson) {
+        setSavedDraft(JSON.parse(draftJson));
+      }
+    } catch {}
   }, [fetchGym, setError]);
 
-  // Lista schede disponibili (database o fallback mockup)
+  // Lista schede reali dal database
   const allPlans = useMemo<WorkoutPlan[]>(() => {
-    return plans.length > 0 ? plans : INITIAL_FIGMA_PLANS;
+    return plans;
   }, [plans]);
 
   // Scheda attiva visualizzata
-  const activePlan = useMemo<WorkoutPlan>(() => {
-    return allPlans.find((p) => p.id === selectedPlanId) || allPlans[0] || INITIAL_FIGMA_PLANS[0];
+  const activePlan = useMemo<WorkoutPlan | null>(() => {
+    if (allPlans.length === 0) return null;
+    return allPlans.find((p) => p.id === selectedPlanId) || allPlans[0];
   }, [allPlans, selectedPlanId]);
 
   // Calcolo totale serie della scheda attiva
   const totalSets = useMemo(() => {
+    if (!activePlan) return 0;
     return activePlan.exercises.reduce((acc, curr) => acc + (curr.sets || 3), 0);
   }, [activePlan]);
 
@@ -273,7 +116,7 @@ export function GymPage() {
     };
   }, [liveSessionOpen]);
 
-  // Timer Recupero (Conto alla rovescia)
+  // Timer Recupero / Plank (Conto alla rovescia)
   useEffect(() => {
     if (restTimerRunning && restSecondsLeft > 0) {
       restTimerRef.current = setInterval(() => {
@@ -293,39 +136,94 @@ export function GymPage() {
     };
   }, [restTimerRunning, restSecondsLeft]);
 
+  // Autosave bozza automatico
+  useEffect(() => {
+    if (liveSessionOpen && activePlan) {
+      const draftData = {
+        planId: activePlan.id,
+        planName: activePlan.name,
+        setsState: exerciseSetsState,
+        notes: sessionNotes,
+        elapsedSeconds: sessionElapsedSeconds,
+        savedAt: new Date().toISOString(),
+      };
+      localStorage.setItem(STORAGE_DRAFT_KEY, JSON.stringify(draftData));
+    }
+  }, [liveSessionOpen, activePlan, exerciseSetsState, sessionNotes, sessionElapsedSeconds]);
+
   // Avvio Sessione Live
   const handleStartSession = (plan: WorkoutPlan) => {
     setSelectedPlanId(plan.id);
     setCurrentExerciseIndex(0);
 
-    // Inizializza le serie per ogni esercizio
     const initialState: Record<string, LiveSetState[]> = {};
     plan.exercises.forEach((ex) => {
-      const setsCount = ex.sets || 4;
-      const initialWeight = ex.weight || 60;
+      const setsCount = ex.sets || 3;
+      const initialWeight = ex.weight ?? 0;
       let initialReps = 10;
       if (ex.reps.includes('-')) {
         const parts = ex.reps.split('-');
         initialReps = parseInt(parts[0], 10) || 10;
+      } else if (ex.durationSeconds) {
+        initialReps = ex.durationSeconds;
       } else {
         initialReps = parseInt(ex.reps, 10) || 10;
       }
 
-      initialState[ex.name] = Array.from({ length: setsCount }).map((_, i) => ({
+      initialState[ex.name] = Array.from({ length: setsCount }).map(() => ({
         weight: initialWeight,
-        reps: i >= 2 ? Math.max(6, initialReps - 2) : initialReps,
-        done: i < 2, // primi 2 già spuntati come da Figma
+        reps: initialReps,
+        done: false,
       }));
     });
 
     setExerciseSetsState(initialState);
-    setSessionElapsedSeconds(1122); // 18:42
-    setRestSecondsLeft(90);
+    setSessionNotes('');
+    setSessionElapsedSeconds(0);
+    setRestSecondsLeft(plan.exercises[0]?.restSeconds || 90);
     setRestTimerRunning(false);
     setLiveSessionOpen(true);
   };
 
-  // Toggle singola serie (Spunta Fatto)
+  // Riprendi Bozza
+  const handleResumeDraft = () => {
+    if (!savedDraft || allPlans.length === 0) return;
+    const plan = allPlans.find((p) => p.id === savedDraft.planId) || allPlans[0];
+    setSelectedPlanId(plan.id);
+    setExerciseSetsState(savedDraft.setsState || {});
+    setSessionNotes(savedDraft.notes || '');
+    setSessionElapsedSeconds(savedDraft.elapsedSeconds || 0);
+    setLiveSessionOpen(true);
+    setSavedDraft(null);
+  };
+
+  const handleDiscardDraft = () => {
+    localStorage.removeItem(STORAGE_DRAFT_KEY);
+    setSavedDraft(null);
+  };
+
+  // Gestione chiusura / annullamento sessione
+  const handleRequestCloseLive = () => {
+    setConfirmDraftCloseOpen(true);
+  };
+
+  const handleConfirmSaveDraft = () => {
+    setConfirmDraftCloseOpen(false);
+    setLiveSessionOpen(false);
+    // Notifica all'utente che è salvata in bozza
+    try {
+      setSavedDraft(JSON.parse(localStorage.getItem(STORAGE_DRAFT_KEY) || 'null'));
+    } catch {}
+  };
+
+  const handleConfirmDiscardSession = () => {
+    localStorage.removeItem(STORAGE_DRAFT_KEY);
+    setSavedDraft(null);
+    setConfirmDraftCloseOpen(false);
+    setLiveSessionOpen(false);
+  };
+
+  // Toggle singola serie
   const handleToggleSet = (exerciseName: string, setIndex: number) => {
     setExerciseSetsState((prev) => {
       const exerciseSets = prev[exerciseName] ? [...prev[exerciseName]] : [];
@@ -333,10 +231,10 @@ export function GymPage() {
       const nextDone = !exerciseSets[setIndex].done;
       exerciseSets[setIndex] = { ...exerciseSets[setIndex], done: nextDone };
 
-      // Se appena completata, avvia automaticamente il timer di recupero
-      if (nextDone) {
+      if (nextDone && activePlan) {
         const currentEx = activePlan.exercises.find((e) => e.name === exerciseName);
         const rest = currentEx?.restSeconds || 90;
+        setTimerMode('recupero');
         setRestSecondsLeft(rest);
         setRestTimerRunning(true);
       }
@@ -356,7 +254,7 @@ export function GymPage() {
     });
   };
 
-  // Modifica ripetizioni
+  // Modifica ripetizioni o secondi
   const handleChangeReps = (exerciseName: string, setIndex: number, newReps: number) => {
     setExerciseSetsState((prev) => {
       const exerciseSets = prev[exerciseName] ? [...prev[exerciseName]] : [];
@@ -366,25 +264,47 @@ export function GymPage() {
     });
   };
 
-  // Salva sessione completata
+  // Avvia timer plank dedicato
+  const handleStartPlankTimer = (seconds: number) => {
+    setTimerMode('plank');
+    setRestSecondsLeft(seconds);
+    setRestTimerRunning(true);
+  };
+
+  // Salva sessione completata con i dettagli delle serie svolte
   const handleCompleteSession = async () => {
     if (activePlan) {
+      const completed: CompletedExercise[] = activePlan.exercises.map((ex) => {
+        const sets = exerciseSetsState[ex.name] || [];
+        const doneSets = sets.filter((s) => s.done);
+        const maxWeight = sets.reduce((max, s) => Math.max(max, s.weight || 0), 0);
+        return {
+          name: ex.name,
+          sets: doneSets.length > 0 ? doneSets.length : sets.length || ex.sets,
+          weight: maxWeight > 0 ? maxWeight : ex.weight ?? null,
+          done: doneSets.length > 0,
+        };
+      });
+
       await createSession({
         planId: activePlan.id.startsWith('plan-') ? undefined : activePlan.id,
         date: new Date().toISOString(),
         notes: sessionNotes.trim() || null,
+        completed,
       });
+      localStorage.removeItem(STORAGE_DRAFT_KEY);
+      setSavedDraft(null);
     }
     setLiveSessionOpen(false);
   };
 
   // Esercizio corrente nella modale live
-  const currentLiveExercise = activePlan.exercises[currentExerciseIndex] || activePlan.exercises[0];
+  const currentLiveExercise = activePlan ? activePlan.exercises[currentExerciseIndex] || activePlan.exercises[0] : undefined;
   const currentSets =
     currentLiveExercise && exerciseSetsState[currentLiveExercise.name]
       ? exerciseSetsState[currentLiveExercise.name]
-      : Array.from({ length: currentLiveExercise?.sets || 4 }).map(() => ({
-          weight: currentLiveExercise?.weight || 60,
+      : Array.from({ length: currentLiveExercise?.sets || 3 }).map(() => ({
+          weight: currentLiveExercise?.weight ?? 0,
           reps: 10,
           done: false,
         }));
@@ -396,30 +316,124 @@ export function GymPage() {
     return `${m < 10 ? '0' : ''}${m}:${s < 10 ? '0' : ''}${s}`;
   };
 
-  // Crea nuova scheda
-  const handleSaveNewPlan = async () => {
-    if (!newPlanName.trim()) return;
-    await savePlan({
-      name: newPlanName.trim(),
-      notes: newPlanNotes.trim() || null,
-      exercises: [
+  // Apertura modale Modifica/Crea Scheda
+  const openEditPlanModal = (plan?: WorkoutPlan) => {
+    if (plan) {
+      setEditingPlanTarget(plan);
+      setPlanFormName(plan.name);
+      setPlanFormNotes(plan.notes || '');
+      setPlanFormExercises([...plan.exercises]);
+    } else {
+      setEditingPlanTarget(null);
+      setPlanFormName('');
+      setPlanFormNotes('');
+      setPlanFormExercises([
         {
-          name: 'Esercizio base',
+          name: 'Panca piana',
           muscleGroup: 'Petto',
-          sets: 3,
-          reps: '10',
-          weight: 50,
+          sets: 4,
+          reps: '8-10',
+          weight: 60,
           restSeconds: 90,
         },
-      ],
+      ]);
+    }
+    setEditPlanModalOpen(true);
+  };
+
+  // Aggiungi esercizio IN CIMA (all'inizio) alla scheda
+  const handleAddExerciseToTop = () => {
+    const newEx: WorkoutExercise = {
+      name: '',
+      muscleGroup: 'Petto',
+      sets: 3,
+      reps: '10',
+      weight: 20,
+      restSeconds: 90,
+    };
+    setPlanFormExercises([newEx, ...planFormExercises]);
+  };
+
+  // Sposta esercizio su/giù
+  const handleMoveExercise = (index: number, direction: 'up' | 'down') => {
+    const newIndex = direction === 'up' ? index - 1 : index + 1;
+    if (newIndex < 0 || newIndex >= planFormExercises.length) return;
+    const copy = [...planFormExercises];
+    const temp = copy[index];
+    copy[index] = copy[newIndex];
+    copy[newIndex] = temp;
+    setPlanFormExercises(copy);
+  };
+
+  // Rimuovi esercizio
+  const handleRemoveExercise = (index: number) => {
+    setPlanFormExercises(planFormExercises.filter((_, i) => i !== index));
+  };
+
+  // Upload immagine esercizio (compressa lato client e convertita in DataURL)
+  const handleExerciseImageUpload = async (index: number, e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      const compressed = await compressImageFile(file);
+      setPlanFormExercises((prev) => {
+        const copy = [...prev];
+        if (copy[index]) {
+          copy[index] = { ...copy[index], imageUrl: compressed };
+        }
+        return copy;
+      });
+    }
+  };
+
+  // Salva scheda dal modale
+  const handleSavePlanForm = async () => {
+    if (!planFormName.trim()) return;
+    await savePlan({
+      id: editingPlanTarget && !editingPlanTarget.id.startsWith('plan-') ? editingPlanTarget.id : undefined,
+      name: planFormName.trim(),
+      notes: planFormNotes.trim() || null,
+      exercises: planFormExercises.filter((e) => e.name.trim()),
     });
-    setNewPlanName('');
-    setNewPlanNotes('');
-    setCreatePlanModalOpen(false);
+    setEditPlanModalOpen(false);
   };
 
   return (
     <div className="mx-auto max-w-6xl space-y-7">
+      {/* BANNER BOZZA SALVATA (se presente) */}
+      {savedDraft && !liveSessionOpen && (
+        <div className="flex flex-col gap-3 rounded-2xl border border-amber-500/40 bg-amber-950/30 p-4 sm:flex-row sm:items-center sm:justify-between text-xs text-amber-200 shadow-md">
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-amber-500/20 text-amber-400">
+              ⏱
+            </span>
+            <div>
+              <p className="font-semibold text-white">
+                Hai una sessione in bozza salvata ({savedDraft.planName || 'Allenamento'})
+              </p>
+              <p className="text-[11px] text-amber-300/80">
+                Interrotta a {formatTime(savedDraft.elapsedSeconds || 0)}. Vuoi riprenderla da dove avevi lasciato?
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              onClick={handleDiscardDraft}
+              className="rounded-lg px-3 py-1.5 text-xs text-zinc-400 hover:text-white hover:bg-surface-3 transition-colors"
+            >
+              Scarta
+            </button>
+            <button
+              onClick={handleResumeDraft}
+              className="flex items-center gap-1.5 rounded-lg bg-blue-600 px-4 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-blue-500 transition-all active:scale-95"
+            >
+              <IconPlay className="h-3 w-3 fill-current" />
+              <span>Riprendi bozza</span>
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* 1. HEADER SEZIONE PALESTRA */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
@@ -429,23 +443,65 @@ export function GymPage() {
           </p>
         </div>
 
-        <button
-          onClick={() => setCreatePlanModalOpen(true)}
-          className="flex items-center gap-2 rounded-lg border border-border-soft bg-surface-2 px-3.5 py-2 text-xs font-medium text-zinc-300 shadow-sm transition-all hover:bg-surface-3 hover:text-white hover:border-zinc-700 active:scale-95"
-        >
-          <IconPlus className="h-3.5 w-3.5 stroke-[2.5]" />
-          <span>Nuova scheda</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Tasto Timer Riposo / Plank Flottante */}
+          <button
+            onClick={() => setTimerWidgetVisible((prev) => !prev)}
+            className={`flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium transition-colors ${
+              timerWidgetVisible || restTimerRunning
+                ? 'border-blue-500 bg-blue-600/20 text-blue-400'
+                : 'border-border-soft bg-surface-2 text-zinc-300 hover:bg-surface-3 hover:text-white'
+            }`}
+            title="Apri o chiudi il timer riposo / plank"
+          >
+            <IconClock className="h-3.5 w-3.5" />
+            <span>Timer {restTimerRunning ? `(${formatTime(restSecondsLeft)})` : 'Riposo / Plank'}</span>
+          </button>
+
+          {/* Tasto per visualizzare lo storico ed eliminare sessioni passate */}
+          <button
+            onClick={() => setHistoryModalOpen(true)}
+            className="flex items-center gap-1.5 rounded-lg border border-border-soft bg-surface-2 px-3 py-2 text-xs font-medium text-zinc-300 hover:bg-surface-3 hover:text-white transition-colors"
+          >
+            <IconTrash className="h-3.5 w-3.5 text-zinc-400" />
+            <span>Storico ({sessions.length})</span>
+          </button>
+
+          <button
+            onClick={() => openEditPlanModal()}
+            className="flex items-center gap-2 rounded-lg border border-border-soft bg-surface-2 px-3.5 py-2 text-xs font-medium text-zinc-300 shadow-sm transition-all hover:bg-surface-3 hover:text-white hover:border-zinc-700 active:scale-95"
+          >
+            <IconPlus className="h-3.5 w-3.5 stroke-[2.5]" />
+            <span>Nuova scheda</span>
+          </button>
+        </div>
       </div>
 
-      {/* 2. RIGA CAROSELLO SCHEDE (3 Schede affiancate) */}
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-        {allPlans.slice(0, 3).map((plan, index) => {
+      {/* 2. RIGA CAROSELLO SCHEDE & TABELLA ROUTINE */}
+      {allPlans.length === 0 || !activePlan ? (
+        <div className="rounded-2xl border border-border-soft bg-surface-2 p-8">
+          <EmptyState
+            title="Nessuna scheda di allenamento"
+            description="Crea la tua prima scheda per organizzare esercizi, carichi, timer di recupero e sessioni."
+          />
+          <div className="mt-4 flex justify-center">
+            <button
+              onClick={() => openEditPlanModal()}
+              className="flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-xs font-semibold text-white shadow-md shadow-blue-600/30 hover:bg-blue-500 transition-all"
+            >
+              <IconPlus className="h-3.5 w-3.5 stroke-[2.5]" />
+              <span>Crea la prima scheda</span>
+            </button>
+          </div>
+        </div>
+      ) : (
+        <>
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+            {allPlans.map((plan, index) => {
           const isSelected = plan.id === activePlan.id;
           const letter = String.fromCharCode(65 + index); // A, B, C
-          const isTodaySplit = index === 0; // Scheda A è oggi nello screenshot
+          const isTodaySplit = index === 0;
 
-          // Estrai tag muscolari distinti
           const muscleTags = Array.from(
             new Set(plan.exercises.map((e) => e.muscleGroup.split('·')[0].trim()))
           ).slice(0, 3);
@@ -463,20 +519,23 @@ export function GymPage() {
               {/* Header scheda */}
               <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
                 <span>SCHEDA {letter}</span>
-                {isTodaySplit ? (
-                  <span className="rounded bg-blue-900/50 border border-blue-500/30 px-2 py-0.5 text-[10px] font-bold text-blue-400">
-                    OGGI
-                  </span>
-                ) : (
+                <div className="flex items-center gap-1.5">
+                  {isTodaySplit && (
+                    <span className="rounded bg-blue-900/50 border border-blue-500/30 px-2 py-0.5 text-[10px] font-bold text-blue-400">
+                      OGGI
+                    </span>
+                  )}
                   <button
                     onClick={(e) => {
                       e.stopPropagation();
+                      openEditPlanModal(plan);
                     }}
-                    className="text-zinc-500 hover:text-zinc-300"
+                    className="p-1 rounded text-zinc-500 hover:text-white hover:bg-surface-3 transition-colors"
+                    title="Modifica questa scheda"
                   >
                     <IconDotsHorizontal className="h-4 w-4" />
                   </button>
-                )}
+                </div>
               </div>
 
               {/* Titolo e Sottotitolo */}
@@ -505,7 +564,7 @@ export function GymPage() {
                 </div>
                 <div className="flex items-center gap-1.5">
                   <IconClock className="h-3.5 w-3.5 text-zinc-500" />
-                  <span>~{plan.exercises.length * 11 || 55} min</span>
+                  <span>~{Math.max(15, plan.exercises.length * 10)} min</span>
                 </div>
               </div>
             </div>
@@ -518,12 +577,32 @@ export function GymPage() {
         {/* Intestazione blocco */}
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-border-soft pb-5">
           <div>
-            <h2 className="text-lg font-bold text-white tracking-tight">
-              {activePlan.name} {activePlan.notes ? `/ ${activePlan.notes}` : ''}
-            </h2>
+            <div className="flex items-center gap-2">
+              <h2 className="text-lg font-bold text-white tracking-tight">
+                {activePlan.name} {activePlan.notes ? `/ ${activePlan.notes}` : ''}
+              </h2>
+              {/* Pulsanti Modifica ed Elimina Scheda */}
+              <button
+                onClick={() => openEditPlanModal(activePlan)}
+                className="rounded-md border border-border-soft bg-surface-3 px-2.5 py-1 text-[11px] font-medium text-zinc-300 hover:text-white hover:border-zinc-600 transition-colors"
+              >
+                ✎ Modifica
+              </button>
+              <button
+                onClick={async () => {
+                  if (window.confirm(`Sei sicuro di voler eliminare la scheda "${activePlan.name}"?`)) {
+                    await deletePlan(activePlan.id);
+                  }
+                }}
+                className="flex items-center gap-1 rounded-md border border-red-500/30 bg-red-950/20 px-2.5 py-1 text-[11px] font-medium text-red-400 hover:bg-red-900/30 transition-colors"
+                title="Elimina questa scheda"
+              >
+                <IconTrash className="h-3 w-3" />
+                <span>Elimina</span>
+              </button>
+            </div>
             <p className="mt-1 text-xs text-zinc-400">
-              {activePlan.exercises.length} esercizi · {totalSets} serie · Riposa bene, mantieni il
-              controllo.
+              {activePlan.exercises.length} esercizi · {totalSets} serie · Riposa bene, mantieni il controllo.
             </p>
           </div>
 
@@ -543,7 +622,7 @@ export function GymPage() {
               <tr className="border-b border-border-soft/60 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
                 <th className="py-3 px-2 w-10">#</th>
                 <th className="py-3 px-3">Esercizio</th>
-                <th className="py-3 px-3">Serie × Rip.</th>
+                <th className="py-3 px-3">Serie × Rip. / Durata</th>
                 <th className="py-3 px-3">Carico</th>
                 <th className="py-3 px-3">Recupero</th>
                 <th className="py-3 px-2 text-right">Tutorial</th>
@@ -552,9 +631,11 @@ export function GymPage() {
             <tbody className="divide-y divide-border-soft/40">
               {activePlan.exercises.map((ex, idx) => {
                 const isFirst = idx === 0;
+                const isDuration = ex.durationSeconds || ex.reps.endsWith('s') || ex.reps.includes('sec');
+
                 return (
                   <tr
-                    key={ex.id || ex.name}
+                    key={ex.id || ex.name + idx}
                     className={`transition-colors hover:bg-surface-3/40 ${
                       isFirst ? 'bg-blue-600/10' : ''
                     }`}
@@ -562,15 +643,33 @@ export function GymPage() {
                     {/* Numero */}
                     <td className="py-3.5 px-2 font-mono text-zinc-500 text-[11px]">{idx + 1}</td>
 
-                    {/* Nome & Gruppo */}
-                    <td className="py-3.5 px-3 min-w-[180px]">
-                      <p className="font-semibold text-zinc-100">{ex.name}</p>
-                      <p className="text-[11px] text-zinc-500">{ex.muscleGroup}</p>
+                    {/* Nome & Gruppo + Immagine anteprima se presente */}
+                    <td className="py-3.5 px-3 min-w-[200px]">
+                      <div className="flex items-center gap-3">
+                        {ex.imageUrl && (
+                          <img
+                            src={ex.imageUrl}
+                            alt={ex.name}
+                            className="h-10 w-10 rounded-lg object-cover border border-border-soft shrink-0"
+                          />
+                        )}
+                        <div>
+                          <p className="font-semibold text-zinc-100">{ex.name}</p>
+                          <p className="text-[11px] text-zinc-500">{ex.muscleGroup}</p>
+                        </div>
+                      </div>
                     </td>
 
-                    {/* Serie x Rip */}
+                    {/* Serie x Rip o Durata isometrica */}
                     <td className="py-3.5 px-3 font-medium text-zinc-300">
-                      {ex.sets} × {ex.reps}
+                      <span className="flex items-center gap-1.5">
+                        <span>{ex.sets} × {ex.reps}</span>
+                        {isDuration && (
+                          <span className="rounded bg-blue-950/60 border border-blue-500/30 px-1.5 py-0.2 text-[9px] text-blue-400">
+                            isometria
+                          </span>
+                        )}
+                      </span>
                     </td>
 
                     {/* Carico */}
@@ -611,21 +710,25 @@ export function GymPage() {
           </table>
         </div>
       </section>
+        </>
+      )}
 
-      {/* 4. RIGA KPI STATS INFERIORE (3 Card statistiche) */}
+      {/* 4. RIGA KPI STATS INFERIORE REALI */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        {/* Stat 1: Gym Streak */}
+        {/* Stat 1: Allenamenti settimana */}
         <div className="rounded-2xl border border-border-soft bg-surface-2 p-5 transition-all">
           <div className="flex items-center gap-2 text-xs text-zinc-400">
             <IconFire className="h-4 w-4 text-orange-400" />
-            <span>Gym streak</span>
+            <span>Questa settimana</span>
           </div>
           <div className="mt-3 flex items-baseline gap-2">
             <span className="text-3xl font-bold tracking-tight text-white">
-              {stats.settimana > 0 ? (stats.settimana >= 4 ? 7 : stats.settimana * 2 + 1) : 7} giorni
+              {stats.settimana} {stats.settimana === 1 ? 'sessione' : 'sessioni'}
             </span>
           </div>
-          <p className="mt-2 text-[11px] text-zinc-500">La costanza è il tuo miglior risultato.</p>
+          <p className="mt-2 text-[11px] text-zinc-500">
+            {stats.mese} {stats.mese === 1 ? 'sessione' : 'sessioni'} nel mese corrente
+          </p>
         </div>
 
         {/* Stat 2: Ultima Sessione */}
@@ -635,42 +738,44 @@ export function GymPage() {
             <span>Ultima sessione</span>
           </div>
           <div className="mt-3 flex items-baseline gap-2">
-            <span className="text-3xl font-bold tracking-tight text-white">52 min</span>
+            <span className="text-2xl font-bold tracking-tight text-white truncate">
+              {sessions.length > 0
+                ? new Date(sessions[0].date).toLocaleDateString('it-IT', {
+                    day: 'numeric',
+                    month: 'short',
+                  })
+                : 'Nessuna'}
+            </span>
           </div>
           <p className="mt-2 text-[11px] text-zinc-500">
-            {sessions.length > 0 && sessions[0].plan?.name
-              ? `Recente · ${sessions[0].plan.name}`
-              : 'Ieri · Scheda B - Trazione'}
+            {sessions.length > 0
+              ? sessions[0].plan?.name || 'Allenamento registrato'
+              : 'Avvia una scheda per registrare la prima sessione'}
           </p>
         </div>
 
-        {/* Stat 3: Volume Allenamento */}
+        {/* Stat 3: Totale Sessioni & Schede */}
         <div className="rounded-2xl border border-border-soft bg-surface-2 p-5 transition-all">
           <div className="flex items-center gap-2 text-xs text-zinc-400">
             <IconTrendingUp className="h-4 w-4 text-emerald-400" />
-            <span>Volume ultima Spinta</span>
+            <span>Storico complessivo</span>
           </div>
           <div className="mt-3 flex items-baseline gap-2">
-            <span className="text-3xl font-bold tracking-tight text-white">6.120 kg</span>
+            <span className="text-3xl font-bold tracking-tight text-white">{sessions.length}</span>
+            <span className="text-xs text-zinc-500">allenamenti totali</span>
           </div>
           <p className="mt-2 text-[11px] font-medium text-emerald-400">
-            +6% rispetto alla sessione precedente
+            {allPlans.length} {allPlans.length === 1 ? 'scheda attiva' : 'schede attive'}
           </p>
         </div>
       </div>
 
-      {/* 5. FOOTER NOTE */}
-      <div className="flex flex-col gap-2 pt-2 text-[11px] text-zinc-500 sm:flex-row sm:items-center sm:justify-between border-t border-border-soft/60">
-        <div>Il tuo ritmo. I tuoi progressi.</div>
-        <div>Dati salvati in locale · Solo per te</div>
-      </div>
-
-      {/* 6. MODALE SESSIONE LIVE (Logger Interattivo) */}
-      {liveSessionOpen && (
+      {/* 5. MODALE SESSIONE LIVE (Logger Interattivo) */}
+      {liveSessionOpen && activePlan && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div
             className="fixed inset-0 bg-black/75 backdrop-blur-xs transition-opacity"
-            onClick={() => setLiveSessionOpen(false)}
+            onClick={handleRequestCloseLive}
           />
 
           <div className="relative z-10 w-full max-w-2xl rounded-2xl border border-border-soft bg-surface-2 p-6 shadow-2xl space-y-5 animate-in zoom-in-95 duration-150">
@@ -692,8 +797,9 @@ export function GymPage() {
                   <span>{formatTime(sessionElapsedSeconds)}</span>
                 </div>
                 <button
-                  onClick={() => setLiveSessionOpen(false)}
+                  onClick={handleRequestCloseLive}
                   className="rounded-lg p-1.5 text-zinc-400 hover:bg-surface-3 hover:text-white transition-colors"
+                  title="Chiudi o salva come bozza"
                 >
                   <IconClose className="h-4 w-4" />
                 </button>
@@ -711,30 +817,49 @@ export function GymPage() {
                     {currentLiveExercise?.name}
                   </h4>
                   <p className="mt-0.5 text-xs text-zinc-400">
-                    {currentLiveExercise?.sets} serie × {currentLiveExercise?.reps} rip. · Target{' '}
-                    {currentLiveExercise?.weight || 60} kg · Recupero{' '}
+                    {currentLiveExercise?.sets} serie × {currentLiveExercise?.reps} · Target{' '}
+                    {currentLiveExercise?.weight || 0} kg · Recupero{' '}
                     {currentLiveExercise?.restSeconds || 90}s
                   </p>
                 </div>
 
-                {currentLiveExercise?.youtubeUrl && (
-                  <a
-                    href={currentLiveExercise.youtubeUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="flex items-center gap-1.5 rounded-lg border border-red-900/40 bg-red-950/20 px-3 py-1.5 text-xs font-medium text-red-400 hover:bg-red-950/40 transition-colors"
-                  >
-                    <IconPlay className="h-3 w-3 fill-current" />
-                    <span>Guarda tutorial</span>
-                  </a>
-                )}
+                <div className="flex items-center gap-2">
+                  {/* Se l'esercizio è un plank o durata, pulsante rapido per timer plank */}
+                  {(currentLiveExercise?.durationSeconds || currentLiveExercise?.reps.includes('s')) && (
+                    <button
+                      onClick={() =>
+                        handleStartPlankTimer(
+                          currentLiveExercise.durationSeconds ||
+                            parseInt(currentLiveExercise.reps, 10) ||
+                            45
+                        )
+                      }
+                      className="flex items-center gap-1.5 rounded-lg border border-blue-500/40 bg-blue-950/40 px-3 py-1.5 text-xs font-medium text-blue-400 hover:bg-blue-900/50 transition-colors"
+                    >
+                      <IconClock className="h-3 w-3" />
+                      <span>Avvia timer plank ({currentLiveExercise.reps})</span>
+                    </button>
+                  )}
+
+                  {currentLiveExercise?.youtubeUrl && (
+                    <a
+                      href={currentLiveExercise.youtubeUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="flex items-center gap-1.5 rounded-lg border border-red-900/40 bg-red-950/20 px-3 py-1.5 text-xs font-medium text-red-400 hover:bg-red-950/40 transition-colors"
+                    >
+                      <IconPlay className="h-3 w-3 fill-current" />
+                      <span>Tutorial</span>
+                    </a>
+                  )}
+                </div>
               </div>
 
               {/* Selettore rapido esercizi */}
               <div className="flex gap-1.5 overflow-x-auto pb-1">
                 {activePlan.exercises.map((ex, idx) => (
                   <button
-                    key={ex.name}
+                    key={ex.name + idx}
                     onClick={() => setCurrentExerciseIndex(idx)}
                     className={`rounded-lg px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-colors ${
                       idx === currentExerciseIndex
@@ -755,7 +880,11 @@ export function GymPage() {
                       <th className="py-2.5 px-3">Serie</th>
                       <th className="py-2.5 px-3">Ultima Volta</th>
                       <th className="py-2.5 px-3 text-center">Carico (KG)</th>
-                      <th className="py-2.5 px-3 text-center">Rip.</th>
+                      <th className="py-2.5 px-3 text-center">
+                        {currentLiveExercise?.durationSeconds || currentLiveExercise?.reps.includes('s')
+                          ? 'Sec.'
+                          : 'Rip.'}
+                      </th>
                       <th className="py-2.5 px-3 text-center">Fatto</th>
                     </tr>
                   </thead>
@@ -766,14 +895,17 @@ export function GymPage() {
                           {idx + 1}
                         </td>
                         <td className="py-2.5 px-3 text-zinc-400">
-                          {currentLiveExercise?.weight || 60} kg × 10
+                          {currentLiveExercise?.weight || 0} kg × {currentLiveExercise?.reps}
                         </td>
 
                         {/* Modifica Carico (- / +) */}
                         <td className="py-2.5 px-3">
                           <div className="flex items-center justify-center gap-1.5">
                             <button
-                              onClick={() => handleChangeWeight(currentLiveExercise.name, idx, -2.5)}
+                              onClick={() =>
+                                currentLiveExercise &&
+                                handleChangeWeight(currentLiveExercise.name, idx, -2.5)
+                              }
                               className="flex h-7 w-7 items-center justify-center rounded-lg border border-border-soft bg-surface-2 text-zinc-300 hover:border-zinc-600 active:scale-95"
                             >
                               -
@@ -782,7 +914,10 @@ export function GymPage() {
                               {s.weight}
                             </span>
                             <button
-                              onClick={() => handleChangeWeight(currentLiveExercise.name, idx, 2.5)}
+                              onClick={() =>
+                                currentLiveExercise &&
+                                handleChangeWeight(currentLiveExercise.name, idx, 2.5)
+                              }
                               className="flex h-7 w-7 items-center justify-center rounded-lg border border-border-soft bg-surface-2 text-zinc-300 hover:border-zinc-600 active:scale-95"
                             >
                               +
@@ -790,12 +925,13 @@ export function GymPage() {
                           </div>
                         </td>
 
-                        {/* Ripetizioni */}
+                        {/* Ripetizioni o Durata in secondi */}
                         <td className="py-2.5 px-3 text-center">
                           <input
                             type="number"
                             value={s.reps}
                             onChange={(e) =>
+                              currentLiveExercise &&
                               handleChangeReps(
                                 currentLiveExercise.name,
                                 idx,
@@ -809,7 +945,9 @@ export function GymPage() {
                         {/* Checkbox Serie Fatta */}
                         <td className="py-2.5 px-3 text-center">
                           <button
-                            onClick={() => handleToggleSet(currentLiveExercise.name, idx)}
+                            onClick={() =>
+                              currentLiveExercise && handleToggleSet(currentLiveExercise.name, idx)
+                            }
                             className={`inline-flex h-7 w-7 items-center justify-center rounded-lg border transition-all active:scale-95 ${
                               s.done
                                 ? 'border-emerald-500 bg-emerald-500/20 text-emerald-400'
@@ -845,109 +983,478 @@ export function GymPage() {
 
             {/* Footer Sessione Live */}
             <div className="flex items-center justify-between border-t border-border-soft pt-4">
-              <span className="text-[11px] text-zinc-500">
-                Le tue serie restano salvate in questa sessione.
-              </span>
+              <button
+                onClick={() => setConfirmDraftCloseOpen(true)}
+                className="text-xs text-red-400 hover:text-red-300 font-medium"
+              >
+                Annulla allenamento
+              </button>
 
               <button
                 onClick={handleCompleteSession}
                 className="flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-2 text-xs font-semibold text-white shadow-md shadow-blue-600/30 hover:bg-blue-500 active:scale-95 transition-all"
               >
-                <span>Chiudi registro</span>
+                <span>Chiudi e salva registro</span>
                 <span>→</span>
               </button>
             </div>
           </div>
+        </div>
+      )}
 
-          {/* 7. WIDGET FLOTTANTE TIMER DI RECUPERO (In basso a destra) */}
-          <div className="fixed bottom-6 right-6 z-50 flex flex-col items-center justify-between rounded-2xl border border-blue-500/30 bg-surface-2/95 p-4 shadow-2xl backdrop-blur-md w-44 space-y-2 select-none">
-            <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-blue-400">
+      {/* 6. WIDGET FLOTTANTE TIMER DI RECUPERO E PLANK */}
+      {(liveSessionOpen || timerWidgetVisible || restTimerRunning) && (
+        <div className="fixed bottom-6 right-6 z-50 flex flex-col items-center justify-between rounded-2xl border border-blue-500/40 bg-surface-2/95 p-4 shadow-2xl backdrop-blur-md w-56 space-y-2.5 select-none animate-in fade-in">
+          <div className="flex items-center justify-between w-full text-[10px] font-semibold uppercase tracking-wider text-blue-400">
+            <span className="flex items-center gap-1">
               <IconClock className="h-3 w-3" />
-              <span>RECUPERO</span>
-            </div>
-
-            <div className="text-3xl font-black font-mono tracking-tight text-white">
-              {formatTime(restSecondsLeft)}
-            </div>
-
-            <span className="text-[10px] text-zinc-500">
-              {restTimerRunning ? 'In corso...' : 'Timer in pausa'}
+              <span>{timerMode === 'recupero' ? 'RECUPERO' : 'TIMER PLANK'}</span>
             </span>
+            <div className="flex items-center gap-1">
+              <button
+                onClick={() => {
+                  const nextMode = timerMode === 'recupero' ? 'plank' : 'recupero';
+                  setTimerMode(nextMode);
+                  setRestSecondsLeft(nextMode === 'recupero' ? 90 : 45);
+                  setRestTimerRunning(false);
+                }}
+                className="rounded p-0.5 text-zinc-400 hover:text-white hover:bg-surface-3 transition-colors"
+                title="Cambia tra Recupero e Plank"
+              >
+                ⇄
+              </button>
+              {!liveSessionOpen && (
+                <button
+                  onClick={() => {
+                    setTimerWidgetVisible(false);
+                    setRestTimerRunning(false);
+                  }}
+                  className="rounded p-0.5 text-zinc-400 hover:text-white hover:bg-surface-3 transition-colors ml-1"
+                  title="Chiudi widget timer"
+                >
+                  <IconClose className="h-3 w-3" />
+                </button>
+              )}
+            </div>
+          </div>
 
+          <div className={`text-3xl font-black font-mono tracking-tight ${restSecondsLeft === 0 ? 'text-emerald-400 animate-pulse' : 'text-white'}`}>
+            {formatTime(restSecondsLeft)}
+          </div>
+
+          {/* Preset rapidi */}
+          <div className="flex items-center justify-center gap-1 w-full text-[10px]">
+            {[30, 45, 60, 90, 120].map((sec) => (
+              <button
+                key={sec}
+                onClick={() => {
+                  setRestSecondsLeft(sec);
+                  setRestTimerRunning(true);
+                }}
+                className={`rounded px-1.5 py-0.5 font-mono transition-colors ${
+                  restSecondsLeft === sec
+                    ? 'bg-blue-600 text-white'
+                    : 'bg-surface-3 text-zinc-400 hover:text-white'
+                }`}
+              >
+                {sec}s
+              </button>
+            ))}
+          </div>
+
+          <div className="flex items-center gap-1.5 w-full pt-1">
+            <button
+              onClick={() => setRestTimerRunning(!restTimerRunning)}
+              className="flex-1 flex items-center justify-center gap-1 rounded-lg border border-border-soft bg-surface-3 py-1.5 text-xs font-semibold text-zinc-200 hover:text-white hover:border-zinc-500 transition-colors"
+            >
+              <span>{restTimerRunning ? 'Pausa' : 'Avvia'}</span>
+            </button>
             <button
               onClick={() => {
-                setRestSecondsLeft(90);
-                setRestTimerRunning(!restTimerRunning);
+                setRestSecondsLeft(timerMode === 'recupero' ? 90 : 45);
+                setRestTimerRunning(false);
               }}
-              className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-border-soft bg-surface-3 py-1.5 text-[10px] font-medium text-zinc-300 hover:text-white hover:border-zinc-600 transition-colors"
+              className="rounded-lg border border-border-soft bg-surface-3 px-2.5 py-1.5 text-xs text-zinc-400 hover:text-white hover:border-zinc-500 transition-colors"
+              title="Reset timer"
             >
-              <span>↺</span>
-              <span>90s tra le serie</span>
+              ↺
             </button>
           </div>
         </div>
       )}
 
-      {/* 8. MODALE CREA NUOVA SCHEDA */}
-      {createPlanModalOpen && (
+      {/* 7. DIALOG CONFERMA CHIUSURA BOZZA */}
+      {confirmDraftCloseOpen && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4">
+          <div className="fixed inset-0 bg-black/80 backdrop-blur-xs" />
+          <div className="relative z-10 w-full max-w-sm rounded-2xl border border-border-soft bg-surface-2 p-5 shadow-2xl space-y-3">
+            <h4 className="text-sm font-bold text-white">Interrompere la sessione?</h4>
+            <p className="text-xs text-zinc-400">
+              Puoi salvare i progressi svolti finora come bozza per riprenderli più tardi, oppure
+              scartare la sessione.
+            </p>
+            <div className="flex flex-col gap-2 pt-2">
+              <button
+                onClick={handleConfirmSaveDraft}
+                className="rounded-xl bg-blue-600 py-2 text-xs font-semibold text-white hover:bg-blue-500 transition-colors"
+              >
+                Salva come bozza e chiudi
+              </button>
+              <button
+                onClick={handleConfirmDiscardSession}
+                className="rounded-xl border border-red-900/40 bg-red-950/20 py-2 text-xs font-medium text-red-400 hover:bg-red-950/40 transition-colors"
+              >
+                Scarta sessione
+              </button>
+              <button
+                onClick={() => setConfirmDraftCloseOpen(false)}
+                className="rounded-xl py-1.5 text-xs text-zinc-500 hover:text-zinc-300 transition-colors"
+              >
+                Continua ad allenarti
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 8. MODALE MODIFICA / CREA SCHEDA (con aggiunta all'inizio e riordino) */}
+      {editPlanModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div
             className="fixed inset-0 bg-black/75 backdrop-blur-xs transition-opacity"
-            onClick={() => setCreatePlanModalOpen(false)}
+            onClick={() => setEditPlanModalOpen(false)}
           />
 
-          <div className="relative z-10 w-full max-w-md rounded-2xl border border-border-soft bg-surface-2 p-6 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between border-b border-border-soft pb-3">
-              <h3 className="text-base font-bold text-white">Nuova Scheda Allenamento</h3>
+          <div className="relative z-10 w-full max-w-2xl max-h-[90vh] flex flex-col rounded-2xl border border-border-soft bg-surface-2 p-6 shadow-2xl space-y-4 overflow-hidden">
+            <div className="flex items-center justify-between border-b border-border-soft pb-3 shrink-0">
+              <div>
+                <h3 className="text-base font-bold text-white">
+                  {editingPlanTarget ? `Modifica Scheda: ${editingPlanTarget.name}` : 'Nuova Scheda Allenamento'}
+                </h3>
+                <p className="text-[11px] text-zinc-500">
+                  Aggiungi, rimuovi o riordina gli esercizi della routine
+                </p>
+              </div>
               <button
-                onClick={() => setCreatePlanModalOpen(false)}
+                onClick={() => setEditPlanModalOpen(false)}
                 className="text-zinc-400 hover:text-white"
               >
                 <IconClose className="h-4 w-4" />
               </button>
             </div>
 
-            <div className="space-y-3 text-xs">
-              <div>
-                <label className="block text-[10px] font-semibold uppercase tracking-wider text-zinc-500 mb-1">
-                  Nome scheda
-                </label>
-                <input
-                  type="text"
-                  value={newPlanName}
-                  onChange={(e) => setNewPlanName(e.target.value)}
-                  placeholder="Es. Spinta, Gambe, Upper Body..."
-                  autoFocus
-                  className="w-full rounded-xl border border-border-soft bg-surface-3 px-3.5 py-2 text-xs text-white focus:border-blue-500 focus:outline-none"
-                />
+            <div className="flex-1 overflow-y-auto space-y-4 pr-1 text-xs">
+              {/* Dati Scheda */}
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[10px] font-semibold uppercase tracking-wider text-zinc-500 mb-1">
+                    Nome scheda
+                  </label>
+                  <input
+                    type="text"
+                    value={planFormName}
+                    onChange={(e) => setPlanFormName(e.target.value)}
+                    placeholder="Es. Spinta, Trazione, Gambe..."
+                    className="w-full rounded-xl border border-border-soft bg-surface-3 px-3.5 py-2 text-xs text-white focus:border-blue-500 focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-semibold uppercase tracking-wider text-zinc-500 mb-1">
+                    Gruppi muscolari / Sottotitolo
+                  </label>
+                  <input
+                    type="text"
+                    value={planFormNotes}
+                    onChange={(e) => setPlanFormNotes(e.target.value)}
+                    placeholder="Es. Petto-Tricipiti, Quadricipiti-Femorali..."
+                    className="w-full rounded-xl border border-border-soft bg-surface-3 px-3.5 py-2 text-xs text-white focus:border-blue-500 focus:outline-none"
+                  />
+                </div>
               </div>
 
-              <div>
-                <label className="block text-[10px] font-semibold uppercase tracking-wider text-zinc-500 mb-1">
-                  Gruppi muscolari / Note
-                </label>
-                <input
-                  type="text"
-                  value={newPlanNotes}
-                  onChange={(e) => setNewPlanNotes(e.target.value)}
-                  placeholder="Es. Petto-Tricipiti, Quadricipiti-Femorali..."
-                  className="w-full rounded-xl border border-border-soft bg-surface-3 px-3.5 py-2 text-xs text-white focus:border-blue-500 focus:outline-none"
-                />
+              {/* Pulsante per aggiungere esercizio ALL'INIZIO */}
+              <div className="flex items-center justify-between border-t border-border-soft/60 pt-3">
+                <span className="font-semibold text-zinc-200">
+                  Esercizi ({planFormExercises.length})
+                </span>
+                <button
+                  type="button"
+                  onClick={handleAddExerciseToTop}
+                  className="flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-blue-500 transition-all active:scale-95"
+                >
+                  <IconPlus className="h-3.5 w-3.5" />
+                  <span>+ Aggiungi esercizio in cima</span>
+                </button>
+              </div>
+
+              {/* Lista esercizi */}
+              <div className="space-y-3">
+                {planFormExercises.map((ex, idx) => (
+                  <div
+                    key={idx}
+                    className="rounded-xl border border-border-soft bg-surface-3/60 p-3 space-y-2.5 transition-all"
+                  >
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <span className="flex h-5 w-5 items-center justify-center rounded-full bg-surface-2 text-[10px] font-mono text-zinc-400">
+                          {idx + 1}
+                        </span>
+                        <input
+                          type="text"
+                          value={ex.name}
+                          onChange={(e) => {
+                            const copy = [...planFormExercises];
+                            copy[idx] = { ...copy[idx], name: e.target.value };
+                            setPlanFormExercises(copy);
+                          }}
+                          placeholder="Nome esercizio (es. Panca piana, Plank...)"
+                          className="rounded-lg border border-border-soft bg-surface-2 px-2.5 py-1 text-xs font-medium text-white focus:outline-none focus:border-blue-500 min-w-[200px]"
+                        />
+                      </div>
+
+                      {/* Controlli Ordine (Su / Giù) ed Elimina */}
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          disabled={idx === 0}
+                          onClick={() => handleMoveExercise(idx, 'up')}
+                          className="rounded p-1 text-zinc-400 hover:text-white disabled:opacity-20"
+                          title="Sposta in alto"
+                        >
+                          ↑
+                        </button>
+                        <button
+                          type="button"
+                          disabled={idx === planFormExercises.length - 1}
+                          onClick={() => handleMoveExercise(idx, 'down')}
+                          className="rounded p-1 text-zinc-400 hover:text-white disabled:opacity-20"
+                          title="Sposta in basso"
+                        >
+                          ↓
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveExercise(idx)}
+                          className="rounded p-1 text-red-400 hover:text-red-300 hover:bg-red-950/30 transition-colors ml-1"
+                          title="Rimuovi esercizio"
+                        >
+                          <IconTrash className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Dettagli parametri esercizio */}
+                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 text-xs">
+                      <div>
+                        <label className="text-[10px] text-zinc-500">Gruppo muscolare</label>
+                        <input
+                          type="text"
+                          value={ex.muscleGroup}
+                          onChange={(e) => {
+                            const copy = [...planFormExercises];
+                            copy[idx] = { ...copy[idx], muscleGroup: e.target.value };
+                            setPlanFormExercises(copy);
+                          }}
+                          placeholder="Es. Petto, Core"
+                          className="w-full rounded-lg border border-border-soft bg-surface-2 px-2 py-1 text-xs text-zinc-200"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="text-[10px] text-zinc-500">Serie</label>
+                        <input
+                          type="number"
+                          value={ex.sets}
+                          onChange={(e) => {
+                            const copy = [...planFormExercises];
+                            copy[idx] = { ...copy[idx], sets: parseInt(e.target.value, 10) || 3 };
+                            setPlanFormExercises(copy);
+                          }}
+                          className="w-full rounded-lg border border-border-soft bg-surface-2 px-2 py-1 text-xs text-zinc-200"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="text-[10px] text-zinc-500">Ripetizioni o Durata</label>
+                        <input
+                          type="text"
+                          value={ex.reps}
+                          onChange={(e) => {
+                            const copy = [...planFormExercises];
+                            const val = e.target.value;
+                            copy[idx] = {
+                              ...copy[idx],
+                              reps: val,
+                              durationSeconds: val.endsWith('s') ? parseInt(val, 10) || null : null,
+                            };
+                            setPlanFormExercises(copy);
+                          }}
+                          placeholder="es. 8-10 o 45s"
+                          className="w-full rounded-lg border border-border-soft bg-surface-2 px-2 py-1 text-xs text-zinc-200"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="text-[10px] text-zinc-500">Recupero (sec)</label>
+                        <input
+                          type="number"
+                          value={ex.restSeconds || ''}
+                          onChange={(e) => {
+                            const copy = [...planFormExercises];
+                            copy[idx] = {
+                              ...copy[idx],
+                              restSeconds: parseInt(e.target.value, 10) || 60,
+                            };
+                            setPlanFormExercises(copy);
+                          }}
+                          placeholder="90"
+                          className="w-full rounded-lg border border-border-soft bg-surface-2 px-2 py-1 text-xs text-zinc-200"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Immagine o Tutorial URL */}
+                    <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                      <div className="flex-1">
+                        <label className="text-[10px] text-zinc-500">Tutorial YouTube (opzionale)</label>
+                        <input
+                          type="text"
+                          value={ex.youtubeUrl || ''}
+                          onChange={(e) => {
+                            const copy = [...planFormExercises];
+                            copy[idx] = { ...copy[idx], youtubeUrl: e.target.value };
+                            setPlanFormExercises(copy);
+                          }}
+                          placeholder="https://youtube.com/..."
+                          className="w-full rounded-lg border border-border-soft bg-surface-2 px-2 py-1 text-xs text-zinc-300"
+                        />
+                      </div>
+
+                      <div className="shrink-0 flex items-center gap-2 pt-3 sm:pt-0">
+                        <label className="flex items-center gap-1.5 rounded-lg border border-border-soft bg-surface-2 px-2.5 py-1 text-xs text-zinc-300 cursor-pointer hover:border-zinc-600">
+                          <IconImage className="h-3.5 w-3.5 text-zinc-400" />
+                          <span>{ex.imageUrl ? 'Cambia foto' : 'Carica foto'}</span>
+                          <input
+                            type="file"
+                            accept="image/*"
+                            onChange={(e) => handleExerciseImageUpload(idx, e)}
+                            className="hidden"
+                          />
+                        </label>
+                        {ex.imageUrl && (
+                          <img
+                            src={ex.imageUrl}
+                            alt="Preview"
+                            className="h-7 w-7 rounded object-cover border border-border-soft"
+                          />
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                ))}
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-2 pt-2 border-t border-border-soft">
-              <button
-                onClick={() => setCreatePlanModalOpen(false)}
-                className="rounded-xl px-4 py-2 text-xs font-medium text-zinc-400 hover:bg-surface-3 hover:text-zinc-200 transition-colors"
-              >
-                Annulla
+            <div className="flex items-center justify-between pt-3 border-t border-border-soft shrink-0">
+              {editingPlanTarget ? (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    if (window.confirm(`Sei sicuro di voler eliminare la scheda "${editingPlanTarget.name}"? L'azione non può essere annullata.`)) {
+                      await deletePlan(editingPlanTarget.id);
+                      setEditPlanModalOpen(false);
+                    }
+                  }}
+                  className="flex items-center gap-1.5 rounded-xl border border-red-500/30 bg-red-950/20 px-3.5 py-2 text-xs font-medium text-red-400 hover:bg-red-900/30 transition-colors"
+                >
+                  <IconTrash className="h-3.5 w-3.5" />
+                  <span>Elimina scheda</span>
+                </button>
+              ) : <div />}
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setEditPlanModalOpen(false)}
+                  className="rounded-xl px-4 py-2 text-xs font-medium text-zinc-400 hover:bg-surface-3 hover:text-zinc-200 transition-colors"
+                >
+                  Annulla
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSavePlanForm}
+                  className="rounded-xl bg-blue-600 px-5 py-2 text-xs font-semibold text-white shadow-md shadow-blue-600/30 hover:bg-blue-500 active:scale-95 transition-all"
+                >
+                  Salva Scheda
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 9. MODALE STORICO SESSIONI REGISTRATE ED ELIMINAZIONE */}
+      {historyModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div
+            className="fixed inset-0 bg-black/75 backdrop-blur-xs transition-opacity"
+            onClick={() => setHistoryModalOpen(false)}
+          />
+
+          <div className="relative z-10 w-full max-w-lg rounded-2xl border border-border-soft bg-surface-2 p-6 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between border-b border-border-soft pb-3">
+              <div>
+                <h3 className="text-base font-bold text-white">Storico Allenamenti</h3>
+                <p className="text-[11px] text-zinc-500">
+                  Visualizza o elimina gli allenamenti registrati per sbaglio
+                </p>
+              </div>
+              <button onClick={() => setHistoryModalOpen(false)} className="text-zinc-400 hover:text-white">
+                <IconClose className="h-4 w-4" />
               </button>
+            </div>
+
+            <div className="max-h-80 overflow-y-auto divide-y divide-border-soft/60">
+              {sessions.length === 0 ? (
+                <p className="py-8 text-center text-xs text-zinc-500">
+                  Nessun allenamento registrato per ora.
+                </p>
+              ) : (
+                sessions.map((s) => (
+                  <div key={s.id} className="py-3 flex items-center justify-between text-xs">
+                    <div>
+                      <p className="font-semibold text-white">{s.plan?.name || 'Allenamento'}</p>
+                      <p className="text-[11px] text-zinc-400">
+                        {new Date(s.date).toLocaleDateString('it-IT', {
+                          weekday: 'short',
+                          day: 'numeric',
+                          month: 'long',
+                          year: 'numeric',
+                        })}
+                      </p>
+                      {s.notes && <p className="text-[11px] text-zinc-500 italic">"{s.notes}"</p>}
+                    </div>
+
+                    <button
+                      onClick={async () => {
+                        await deleteSession(s.id);
+                      }}
+                      className="rounded-lg p-2 text-red-400 hover:bg-red-950/30 hover:text-red-300 transition-colors"
+                      title="Elimina questo allenamento registrato"
+                    >
+                      <IconTrash className="h-4 w-4" />
+                    </button>
+                  </div>
+                ))
+              )}
+            </div>
+
+            <div className="flex justify-end pt-3 border-t border-border-soft">
               <button
-                onClick={handleSaveNewPlan}
-                className="rounded-xl bg-blue-600 px-5 py-2 text-xs font-semibold text-white shadow-md shadow-blue-600/30 hover:bg-blue-500 active:scale-95 transition-all"
+                onClick={() => setHistoryModalOpen(false)}
+                className="rounded-xl px-4 py-2 text-xs font-medium text-zinc-400 hover:bg-surface-3 hover:text-white"
               >
-                Crea Scheda
+                Chiudi
               </button>
             </div>
           </div>

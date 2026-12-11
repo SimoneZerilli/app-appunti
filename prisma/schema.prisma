@@ -72,6 +72,8 @@ model WorkoutExercise {
   restSeconds Int?
   notes       String?
   youtubeUrl  String?
+  imageUrl    String?
+  durationSeconds Int?
   order       Int         @default(0)
 }
 
@@ -93,6 +95,7 @@ model Media {
   rating      Float? // 1-10, mezzi punti
   platform    String?
   notes       String?
+  coverUrl    String?
   completedAt DateTime?
   links       Link[]
   deletedAt   DateTime?
@@ -109,6 +112,7 @@ model Reading {
   currentPage Int?
   rating      Float?
   notes       String?
+  coverUrl    String?
   completedAt DateTime?
   links       Link[]
   deletedAt   DateTime?

@@ -98,6 +98,7 @@ interface GymState {
     notes?: string | null;
     completed?: CompletedExercise[];
   }) => Promise<void>;
+  deleteSession: (id: string) => Promise<void>;
 }
 
 function handleError(e: unknown) {
@@ -216,6 +217,17 @@ export const useDataStore = create<DataState>((set, get) => ({
       const session = await api.post<WorkoutSession>('/api/workout-sessions', data);
       set({ sessions: [session, ...get().sessions] });
       // Aggiorna le statistiche dopo una nuova sessione
+      const stats = await api.get<WorkoutStats>('/api/workout-stats');
+      set({ stats });
+    } catch (e) {
+      handleError(e);
+    }
+  },
+
+  deleteSession: async (id) => {
+    try {
+      await api.delete(`/api/workout-sessions/${id}`);
+      set({ sessions: get().sessions.filter((s) => s.id !== id) });
       const stats = await api.get<WorkoutStats>('/api/workout-stats');
       set({ stats });
     } catch (e) {

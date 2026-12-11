@@ -2,12 +2,14 @@ import { useEffect, useMemo, useState } from 'react';
 import { useDataStore } from '@/store/dataStore';
 import { useUiStore } from '@/store/uiStore';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { compressImageFile } from '@/lib/imageUtils';
 import {
   IconPlus,
   IconClose,
   IconCheck,
   IconTrash,
   IconSearch,
+  IconImage,
 } from '@/components/common/Icons';
 
 export type UnifiedMediaKind = 'film' | 'serie' | 'anime' | 'libro' | 'manga';
@@ -26,110 +28,9 @@ export interface UnifiedItem {
   currentPage?: number | null;
   totalPages?: number | null;
   notes?: string | null;
+  coverUrl?: string | null;
   themeStyle?: 'severance' | 'dune' | 'atomic' | 'frieren' | 'vagabond' | 'interstellar' | 'creative' | 'perfectdays' | 'generic';
 }
-
-/** 8 Mock items fedeli allo screenshot Figma */
-const INITIAL_FIGMA_ITEMS: UnifiedItem[] = [
-  {
-    id: 'figma-1',
-    source: 'media',
-    title: 'Severance',
-    kind: 'serie',
-    status: 'in_corso',
-    rating: 8.5,
-    creator: 'Ben Stiller',
-    genreOrPlatform: 'Serie TV',
-    progressText: 'Stagione 2 · Episodio 4 di 10',
-    themeStyle: 'severance',
-  },
-  {
-    id: 'figma-2',
-    source: 'media',
-    title: 'Dune · Parte Due',
-    kind: 'film',
-    status: 'da_vedere',
-    rating: null,
-    creator: 'Denis Villeneuve',
-    genreOrPlatform: '2024',
-    progressText: '166 min · Fantascienza',
-    themeStyle: 'dune',
-  },
-  {
-    id: 'figma-3',
-    source: 'reading',
-    title: 'Atomic Habits',
-    kind: 'libro',
-    status: 'in_corso',
-    rating: 9.0,
-    creator: 'James Clear',
-    genreOrPlatform: 'Crescita personale',
-    currentPage: 180,
-    totalPages: 320,
-    themeStyle: 'atomic',
-  },
-  {
-    id: 'figma-4',
-    source: 'media',
-    title: 'Frieren',
-    kind: 'anime',
-    status: 'in_corso',
-    rating: 9.5,
-    creator: 'Madhouse',
-    genreOrPlatform: 'Fantasy',
-    progressText: 'Episodio 18 di 28',
-    themeStyle: 'frieren',
-  },
-  {
-    id: 'figma-5',
-    source: 'reading',
-    title: 'Vagabond',
-    kind: 'manga',
-    status: 'in_corso',
-    rating: 9.0,
-    creator: 'Takehiko Inoue',
-    genreOrPlatform: 'Volume 7',
-    progressText: 'Capitolo 62 · Seinen',
-    themeStyle: 'vagabond',
-  },
-  {
-    id: 'figma-6',
-    source: 'media',
-    title: 'Interstellar',
-    kind: 'film',
-    status: 'completato',
-    rating: 9.5,
-    creator: 'Christopher Nolan',
-    genreOrPlatform: '2014',
-    progressText: '169 min · Fantascienza',
-    themeStyle: 'interstellar',
-  },
-  {
-    id: 'figma-7',
-    source: 'reading',
-    title: 'The Creative Act',
-    kind: 'libro',
-    status: 'da_leggere',
-    rating: null,
-    creator: 'Rick Rubin',
-    genreOrPlatform: 'Creatività',
-    currentPage: 0,
-    totalPages: 432,
-    themeStyle: 'creative',
-  },
-  {
-    id: 'figma-8',
-    source: 'media',
-    title: 'Perfect Days',
-    kind: 'film',
-    status: 'completato',
-    rating: 8.5,
-    creator: 'Wim Wenders',
-    genreOrPlatform: '2023',
-    progressText: '124 min · Drammatico',
-    themeStyle: 'perfectdays',
-  },
-];
 
 interface FormState {
   title: string;
@@ -142,6 +43,7 @@ interface FormState {
   currentPage: string;
   totalPages: string;
   notes: string;
+  coverUrl: string;
 }
 
 const emptyForm: FormState = {
@@ -155,6 +57,7 @@ const emptyForm: FormState = {
   currentPage: '',
   totalPages: '',
   notes: '',
+  coverUrl: '',
 };
 
 /** Renderizza l'artwork/copertina poster in stile Figma */
@@ -197,7 +100,7 @@ function ItemArtwork({ item }: { item: UnifiedItem }) {
   }, [item.status, item.kind]);
 
   return (
-    <div className="relative aspect-[3/4.2] w-full overflow-hidden rounded-2xl border border-border-soft/70 shadow-lg select-none transition-transform duration-200 group-hover:scale-[1.02]">
+    <div className="keep-white-text relative aspect-[3/4.2] w-full overflow-hidden rounded-2xl border border-border-soft/70 shadow-lg select-none transition-transform duration-200 group-hover:scale-[1.02]">
       {/* 1. Badge Genere in alto a sinistra */}
       <div className="absolute left-3 top-3 z-10">
         <span className="rounded-md border border-white/10 bg-black/60 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-zinc-200 backdrop-blur-md">
@@ -206,7 +109,16 @@ function ItemArtwork({ item }: { item: UnifiedItem }) {
       </div>
 
       {/* 2. Visual Grafico della Copertina */}
-      {item.themeStyle === 'severance' ? (
+      {item.coverUrl ? (
+        <div className="absolute inset-0 bg-zinc-900">
+          <img
+            src={item.coverUrl}
+            alt={item.title}
+            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent" />
+        </div>
+      ) : item.themeStyle === 'severance' ? (
         <div className="absolute inset-0 flex flex-col items-center justify-center bg-gradient-to-b from-[#12302d] via-[#0d211f] to-[#071312] p-4 text-center">
           <span className="text-[8px] font-bold uppercase tracking-[0.25em] text-emerald-400/80">
             A SEPARATE LIFE.
@@ -309,7 +221,7 @@ function ItemArtwork({ item }: { item: UnifiedItem }) {
         </div>
       ) : (
         /* Artwork fallback elegante */
-        <div className="absolute inset-0 flex flex-col items-center justify-center bg-gradient-to-b from-surface-3 via-surface-2 to-[#090b0e] p-4 text-center">
+        <div className="absolute inset-0 flex flex-col items-center justify-center bg-gradient-to-b from-slate-800 via-slate-900 to-[#090b0e] p-4 text-center">
           <span className="text-[10px] uppercase font-bold tracking-widest text-zinc-400">
             {item.genreOrPlatform || item.kind}
           </span>
@@ -368,13 +280,8 @@ export function MediaReadingsHub({
     fetchReadings().catch(() => setError('Impossibile caricare le letture'));
   }, [fetchMedia, fetchReadings, setError]);
 
-  // Unifica i dati dallo store con i fallback Figma se il database è vuoto
+  // Unifica i dati reali dallo store (niente placeholder finti se vuoto)
   const unifiedItems = useMemo<UnifiedItem[]>(() => {
-    const hasData = media.length > 0 || readings.length > 0;
-    if (!hasData) {
-      return INITIAL_FIGMA_ITEMS;
-    }
-
     const mList: UnifiedItem[] = media.map((m) => ({
       id: m.id,
       source: 'media',
@@ -386,6 +293,7 @@ export function MediaReadingsHub({
       genreOrPlatform: m.platform || m.type,
       progressText: m.notes || undefined,
       notes: m.notes,
+      coverUrl: m.coverUrl,
       themeStyle: 'generic',
     }));
 
@@ -401,6 +309,7 @@ export function MediaReadingsHub({
       currentPage: r.currentPage ?? undefined,
       totalPages: r.totalPages ?? undefined,
       notes: r.notes,
+      coverUrl: r.coverUrl,
       themeStyle: 'generic',
     }));
 
@@ -458,6 +367,7 @@ export function MediaReadingsHub({
       ...emptyForm,
       kind: defaultKind,
       status: defaultKind === 'libro' || defaultKind === 'manga' ? 'da_leggere' : 'da_vedere',
+      coverUrl: '',
     });
     setDrawerOpen(true);
   };
@@ -475,6 +385,7 @@ export function MediaReadingsHub({
       currentPage: item.currentPage != null ? String(item.currentPage) : '',
       totalPages: item.totalPages != null ? String(item.totalPages) : '',
       notes: item.notes || '',
+      coverUrl: item.coverUrl || '',
     });
     setDrawerOpen(true);
   };
@@ -496,6 +407,7 @@ export function MediaReadingsHub({
         currentPage: form.currentPage ? parseInt(form.currentPage, 10) : null,
         totalPages: form.totalPages ? parseInt(form.totalPages, 10) : null,
         notes: form.notes.trim() || null,
+        coverUrl: form.coverUrl.trim() || null,
       };
       await saveReading(payload);
     } else {
@@ -510,6 +422,7 @@ export function MediaReadingsHub({
             ? `${form.creator.trim()} · ${form.genreOrPlatform.trim()}`
             : null,
         notes: form.progressText.trim() || form.notes.trim() || null,
+        coverUrl: form.coverUrl.trim() || null,
       };
       await saveMedia(payload);
     }
@@ -887,6 +800,61 @@ export function MediaReadingsHub({
                   />
                 </div>
               )}
+
+              {/* Immagine di Copertina */}
+              <div>
+                <label className="block text-[10px] font-semibold uppercase tracking-wider text-zinc-500 mb-1.5">
+                  Immagine di Copertina
+                </label>
+                <div className="space-y-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <label className="flex items-center gap-1.5 cursor-pointer rounded-xl border border-border-soft bg-surface-3 px-3 py-2 text-xs font-medium text-zinc-300 hover:border-blue-500/50 hover:text-white transition-colors">
+                      <IconImage className="h-4 w-4 text-blue-400" />
+                      <span>Carica file immagine</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={async (e) => {
+                          const file = e.target.files?.[0];
+                          if (file) {
+                            const compressed = await compressImageFile(file);
+                            setForm((prev) => ({ ...prev, coverUrl: compressed }));
+                          }
+                        }}
+                      />
+                    </label>
+
+                    {form.coverUrl && (
+                      <button
+                        type="button"
+                        onClick={() => setForm((prev) => ({ ...prev, coverUrl: '' }))}
+                        className="rounded-xl border border-red-500/30 bg-red-950/40 px-3 py-2 text-xs text-red-400 hover:bg-red-900/50 transition-colors"
+                      >
+                        Rimuovi copertina
+                      </button>
+                    )}
+                  </div>
+
+                  <input
+                    type="url"
+                    value={form.coverUrl}
+                    onChange={(e) => setForm({ ...form, coverUrl: e.target.value })}
+                    placeholder="Oppure incolla URL immagine (https://...)"
+                    className="w-full rounded-xl border border-border-soft bg-surface-3 px-3 py-2 text-xs text-zinc-200 placeholder-zinc-500 focus:border-blue-500 focus:outline-none"
+                  />
+
+                  {form.coverUrl && (
+                    <div className="relative mt-2 h-32 w-24 overflow-hidden rounded-xl border border-border-soft bg-zinc-900 shadow-md">
+                      <img
+                        src={form.coverUrl}
+                        alt="Anteprima copertina"
+                        className="h-full w-full object-cover"
+                      />
+                    </div>
+                  )}
+                </div>
+              </div>
 
               {/* Note personali */}
               <div>

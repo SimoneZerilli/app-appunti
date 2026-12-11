@@ -1,7 +1,9 @@
 import { useState, useEffect, useRef } from 'react';
+import QRCode from 'qrcode';
 import { useDataStore } from '@/store/dataStore';
 import { useUiStore } from '@/store/uiStore';
 import { Button } from '@/components/ui/Button';
+import { IconCheck } from '@/components/common/Icons';
 import { api } from '@/lib/api';
 
 interface BackupMeta {
@@ -10,6 +12,12 @@ interface BackupMeta {
   exportedAt?: string;
   counts?: Record<string, number>;
   data?: unknown;
+}
+
+interface NetworkInfo {
+  preferredAddress?: string | null;
+  addresses: string[];
+  clientPort: number;
 }
 
 export function SettingsPage() {
@@ -32,12 +40,54 @@ export function SettingsPage() {
   const [importSuccess, setImportSuccess] = useState<string | null>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [previewMeta, setPreviewMeta] = useState<BackupMeta | null>(null);
+  const [mobileUrl, setMobileUrl] = useState<string | null>(null);
+  const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
+  const [copiedUrl, setCopiedUrl] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     fetchAllData();
+    api
+      .get<NetworkInfo>('/api/network-info')
+      .then(async (info) => {
+        const port = window.location.port || String(info.clientPort || 5173);
+        const preferredIp =
+          info.preferredAddress ||
+          info.addresses.find((ip) => ip.startsWith('192.168.1.') || ip.startsWith('192.168.0.')) ||
+          info.addresses.find((ip) => !ip.startsWith('192.168.56.') && (ip.startsWith('192.168.') || ip.startsWith('10.'))) ||
+          '192.168.1.104';
+        const url = `http://${preferredIp}:${port}/`;
+        setMobileUrl(url);
+        const qr = await QRCode.toDataURL(url, {
+          width: 160,
+          margin: 1,
+          color: { dark: '#0f172a', light: '#ffffff' },
+        });
+        setQrDataUrl(qr);
+      })
+      .catch(async () => {
+        const fallbackUrl = 'http://192.168.1.104:5173/';
+        setMobileUrl(fallbackUrl);
+        try {
+          const qr = await QRCode.toDataURL(fallbackUrl, {
+            width: 160,
+            margin: 1,
+            color: { dark: '#0f172a', light: '#ffffff' },
+          });
+          setQrDataUrl(qr);
+        } catch {}
+      });
   }, [fetchAllData]);
+
+  const handleCopyMobileUrl = async () => {
+    if (!mobileUrl) return;
+    try {
+      await navigator.clipboard.writeText(mobileUrl);
+      setCopiedUrl(true);
+      setTimeout(() => setCopiedUrl(false), 2000);
+    } catch {}
+  };
 
   // Esportazione diretta
   const handleExport = async () => {
@@ -185,8 +235,49 @@ export function SettingsPage() {
         </div>
         <div>
           <Button onClick={handleExport} disabled={exporting}>
-            {exporting ? 'Generazione in corso...' : '📥 Scarica Backup Completo (.json)'}
+            {exporting ? 'Generazione in corso...' : 'Scarica Backup Completo (.json)'}
           </Button>
+        </div>
+      </section>
+
+      {/* Sezione Accesso Rapido da Cellulare (Wi-Fi) */}
+      <section className="rounded-xl border border-border-soft bg-surface-2 p-5">
+        <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="space-y-2 max-w-md">
+            <h2 className="text-base font-semibold text-zinc-100">Accesso Rapido da Cellulare (Wi-Fi)</h2>
+            <p className="text-xs text-zinc-400">
+              Connetti lo smartphone alla stessa rete Wi-Fi del computer e inquadra il QR code oppure apri questo indirizzo sul browser del telefono.
+            </p>
+            {mobileUrl ? (
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <code className="rounded-lg border border-border-soft bg-surface-3 px-3 py-1.5 text-xs font-mono text-blue-400">
+                  {mobileUrl}
+                </code>
+                <button
+                  type="button"
+                  onClick={handleCopyMobileUrl}
+                  className="inline-flex items-center gap-1 rounded-lg border border-border-soft bg-surface-3 px-3 py-1.5 text-xs font-medium text-zinc-200 hover:border-blue-500/40 hover:text-white transition-colors"
+                >
+                  {copiedUrl ? (
+                    <>
+                      <IconCheck className="h-3.5 w-3.5 text-emerald-400" />
+                      <span>Copiato</span>
+                    </>
+                  ) : (
+                    <span>Copia link</span>
+                  )}
+                </button>
+              </div>
+            ) : (
+              <p className="text-xs text-zinc-500">Nessun indirizzo di rete locale rilevato al momento.</p>
+            )}
+          </div>
+
+          {qrDataUrl && (
+            <div className="shrink-0 self-start sm:self-auto rounded-xl bg-white p-2.5 border border-border-soft shadow-sm">
+              <img src={qrDataUrl} alt="QR Code accesso cellulare" className="h-32 w-32" />
+            </div>
+          )}
         </div>
       </section>
 
@@ -247,7 +338,7 @@ export function SettingsPage() {
                 disabled={importing}
                 className="text-xs"
               >
-                {importing ? 'Ripristino in corso...' : '⚠️ Conferma e Ripristina Dati'}
+                {importing ? 'Ripristino in corso...' : 'Conferma e Ripristina Dati'}
               </Button>
             </div>
           </div>

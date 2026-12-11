@@ -1,12 +1,13 @@
 import express from 'express';
 import cors from 'cors';
+import os from 'node:os';
 import { PrismaClient } from '@prisma/client';
 
 export const prisma = new PrismaClient();
 
 const app = express();
 app.use(cors());
-app.use(express.json());
+app.use(express.json({ limit: '15mb' }));
 
 // Router CRUD generico per le entità "piatte" (task, media, letture, idee,
 // reminder, progetti): lista, dettaglio, creazione, modifica, cancellazione
@@ -18,21 +19,29 @@ export function crudRouter(model: string, include: Record<string, any> = { links
   const db = (prisma as unknown as Record<string, any>)[model];
 
   router.get('/', async (_req, res) => {
-    const items = await db.findMany({
-      where: { deletedAt: null },
-      include,
-      orderBy: { createdAt: 'desc' },
-    });
-    res.json(items);
+    try {
+      const items = await db.findMany({
+        where: { deletedAt: null },
+        include,
+        orderBy: { createdAt: 'desc' },
+      });
+      res.json(items);
+    } catch (e) {
+      res.status(500).json({ message: 'Errore caricamento dati', error: String(e) });
+    }
   });
 
   router.get('/:id', async (req, res) => {
-    const item = await db.findUnique({
-      where: { id: req.params.id },
-      include,
-    });
-    if (!item) return res.status(404).json({ message: 'Elemento non trovato' });
-    res.json(item);
+    try {
+      const item = await db.findUnique({
+        where: { id: req.params.id },
+        include,
+      });
+      if (!item) return res.status(404).json({ message: 'Elemento non trovato' });
+      res.json(item);
+    } catch (e) {
+      res.status(500).json({ message: 'Errore caricamento elemento', error: String(e) });
+    }
   });
 
   router.post('/', async (req, res) => {
@@ -55,20 +64,28 @@ export function crudRouter(model: string, include: Record<string, any> = { links
 
   // Cestino: cancellazione soft
   router.delete('/:id', async (req, res) => {
-    const item = await db.update({
-      where: { id: req.params.id },
-      data: { deletedAt: new Date() },
-    });
-    res.json(item);
+    try {
+      const item = await db.update({
+        where: { id: req.params.id },
+        data: { deletedAt: new Date() },
+      });
+      res.json(item);
+    } catch (e) {
+      res.status(400).json({ message: 'Eliminazione non riuscita', error: String(e) });
+    }
   });
 
   // Ripristino dal cestino
   router.post('/:id/ripristina', async (req, res) => {
-    const item = await db.update({
-      where: { id: req.params.id },
-      data: { deletedAt: null },
-    });
-    res.json(item);
+    try {
+      const item = await db.update({
+        where: { id: req.params.id },
+        data: { deletedAt: null },
+      });
+      res.json(item);
+    } catch (e) {
+      res.status(400).json({ message: 'Ripristino non riuscito', error: String(e) });
+    }
   });
 
   return router;
@@ -124,12 +141,41 @@ function detectKind(url: string) {
   return 'generico';
 }
 
-// Crea task con tag e link
-app.post('/api/tasks/con-tag', async (req, res) => {
+/** Sanitizza i campi consentiti del task evitando errori su proprietà estranee */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function sanitizeTaskData(raw: any) {
+  const clean: any = {};
+  if (typeof raw.title === 'string' && raw.title.trim()) clean.title = raw.title.trim();
+  if ('description' in raw) clean.description = raw.description ? String(raw.description).trim() : null;
+  if ('priority' in raw && ['bassa', 'media', 'alta'].includes(raw.priority)) clean.priority = raw.priority;
+  if ('status' in raw && ['da_fare', 'in_corso', 'completata'].includes(raw.status)) clean.status = raw.status;
+  if ('list' in raw && ['oggi', 'backlog'].includes(raw.list)) clean.list = raw.list;
+  if ('order' in raw) clean.order = Number(raw.order) || 0;
+  if ('projectId' in raw) clean.projectId = raw.projectId ? String(raw.projectId) : null;
+  if ('completedAt' in raw) {
+    clean.completedAt = raw.completedAt && !isNaN(new Date(raw.completedAt).getTime()) ? new Date(raw.completedAt) : null;
+  }
+  if ('dueDate' in raw) {
+    if (!raw.dueDate) {
+      clean.dueDate = null;
+    } else {
+      const parsed = new Date(raw.dueDate);
+      clean.dueDate = isNaN(parsed.getTime()) ? null : parsed;
+    }
+  }
+  return clean;
+}
+
+// Crea task con tag e link (gestisce sia /api/tasks che /api/tasks/con-tag)
+app.post(['/api/tasks', '/api/tasks/con-tag'], async (req, res) => {
   try {
-    const nested = await buildNestedData(req.body);
+    const raw = { ...req.body };
+    const nested = await buildNestedData(raw);
+    const clean = sanitizeTaskData(raw);
+    if (!clean.title) return res.status(400).json({ message: 'Titolo obbligatorio' });
+
     const task = await prisma.task.create({
-      data: { ...req.body, ...nested },
+      data: { ...clean, ...nested },
       include: { links: true, tags: true, project: true },
     });
     res.status(201).json(task);
@@ -138,11 +184,14 @@ app.post('/api/tasks/con-tag', async (req, res) => {
   }
 });
 
-// Aggiorna task con tag e link
-app.put('/api/tasks/:id/con-tag', async (req, res) => {
+// Aggiorna task con tag e link (gestisce sia /api/tasks/:id che /api/tasks/:id/con-tag)
+app.put(['/api/tasks/:id', '/api/tasks/:id/con-tag'], async (req, res) => {
   try {
-    const nested = await buildNestedData(req.body);
-    // Sostituzione completa di tag e link: prima elimino/scollego i vecchi
+    const raw = { ...req.body };
+    const nested = await buildNestedData(raw);
+    const clean = sanitizeTaskData(raw);
+
+    // Sostituzione completa di tag e link se passati
     if (nested.links) {
       await prisma.link.deleteMany({ where: { taskId: req.params.id } });
     }
@@ -154,7 +203,24 @@ app.put('/api/tasks/:id/con-tag', async (req, res) => {
     }
     const task = await prisma.task.update({
       where: { id: req.params.id },
-      data: { ...req.body, ...nested },
+      data: { ...clean, ...nested },
+      include: { links: true, tags: true, project: true },
+    });
+    res.json(task);
+  } catch (e) {
+    res.status(400).json({ message: 'Aggiornamento non riuscito', error: String(e) });
+  }
+});
+
+app.patch('/api/tasks/:id', async (req, res) => {
+  try {
+    const raw = { ...req.body };
+    const nested = await buildNestedData(raw);
+    const clean = sanitizeTaskData(raw);
+
+    const task = await prisma.task.update({
+      where: { id: req.params.id },
+      data: { ...clean, ...nested },
       include: { links: true, tags: true, project: true },
     });
     res.json(task);
@@ -251,13 +317,17 @@ const RICORRENZE = ['mai', 'giornaliera', 'settimanale', 'mensile'];
 
 // Reminder in scadenza nei prossimi 7 giorni (per badge/dashboard)
 app.get('/api/reminders/prossimi', async (_req, res) => {
-  const limite = new Date();
-  limite.setDate(limite.getDate() + 7);
-  const reminders = await prisma.reminder.findMany({
-    where: { deletedAt: null, status: 'attivo', dueAt: { lte: limite } },
-    orderBy: { dueAt: 'asc' },
-  });
-  res.json(reminders);
+  try {
+    const limite = new Date();
+    limite.setDate(limite.getDate() + 7);
+    const reminders = await prisma.reminder.findMany({
+      where: { deletedAt: null, status: 'attivo', dueAt: { lte: limite } },
+      orderBy: { dueAt: 'asc' },
+    });
+    res.json(reminders);
+  } catch (e) {
+    res.status(500).json({ message: 'Errore caricamento promemoria', error: String(e) });
+  }
 });
 
 app.post('/api/reminders', async (req, res) => {
@@ -269,15 +339,19 @@ app.post('/api/reminders', async (req, res) => {
     if (!data.dueAt) {
       return res.status(400).json({ message: 'Data e ora obbligatorie' });
     }
+    const parsedDueAt = new Date(data.dueAt);
+    if (isNaN(parsedDueAt.getTime())) {
+      return res.status(400).json({ message: 'Data o ora non valida' });
+    }
     const payload = {
       title: data.title,
       description: data.description ?? null,
-      dueAt: new Date(data.dueAt),
+      dueAt: parsedDueAt,
       recurrence: data.recurrence ?? 'mai',
       status: data.status ?? 'attivo',
       completedAt:
         data.status === 'completato'
-          ? data.completedAt
+          ? data.completedAt && !isNaN(new Date(data.completedAt).getTime())
             ? new Date(data.completedAt)
             : new Date()
           : null,
@@ -303,6 +377,9 @@ app.post('/api/projects', async (req, res) => {
       tasks: { where: { deletedAt: null }, orderBy: { order: 'asc' as const } },
     };
 
+    const parsedDueDate =
+      data.dueDate && !isNaN(new Date(data.dueDate).getTime()) ? new Date(data.dueDate) : null;
+
     if (id) {
       if (Array.isArray(links)) {
         await prisma.link.deleteMany({ where: { projectId: id } });
@@ -313,7 +390,7 @@ app.post('/api/projects', async (req, res) => {
           name: data.name,
           description: data.description ?? null,
           status: data.status ?? 'idea',
-          dueDate: data.dueDate ? new Date(data.dueDate) : null,
+          dueDate: parsedDueDate,
           notes: data.notes ?? null,
           ...(Array.isArray(links)
             ? {
@@ -336,7 +413,7 @@ app.post('/api/projects', async (req, res) => {
           name: data.name,
           description: data.description ?? null,
           status: data.status ?? 'idea',
-          dueDate: data.dueDate ? new Date(data.dueDate) : null,
+          dueDate: parsedDueDate,
           notes: data.notes ?? null,
           links: {
             create: (links ?? []).map((l: any) => ({
@@ -365,24 +442,28 @@ app.use(
 
 // Lista cestino: elementi eliminati di tutte le entità
 app.get('/api/cestino', async (_req, res) => {
-  const [tasks, media, readings, ideas, reminders, projects, workoutPlans] = await Promise.all([
-    prisma.task.findMany({ where: { deletedAt: { not: null } }, include: { links: true, tags: true } }),
-    prisma.media.findMany({ where: { deletedAt: { not: null } }, include: { links: true } }),
-    prisma.reading.findMany({ where: { deletedAt: { not: null } }, include: { links: true } }),
-    prisma.idea.findMany({ where: { deletedAt: { not: null } }, include: { links: true, tags: true } }),
-    prisma.reminder.findMany({ where: { deletedAt: { not: null } } }),
-    prisma.project.findMany({ where: { deletedAt: { not: null } }, include: { links: true } }),
-    prisma.workoutPlan.findMany({ where: { deletedAt: { not: null } }, include: { exercises: true } }),
-  ]);
-  res.json([
-    ...tasks.map((t: any) => ({ ...t, entity: 'task' })),
-    ...media.map((m: any) => ({ ...m, entity: 'media' })),
-    ...readings.map((r: any) => ({ ...r, entity: 'reading' })),
-    ...ideas.map((i: any) => ({ ...i, entity: 'idea' })),
-    ...reminders.map((r: any) => ({ ...r, entity: 'reminder' })),
-    ...projects.map((p: any) => ({ ...p, entity: 'project' })),
-    ...workoutPlans.map((w: any) => ({ ...w, entity: 'workoutPlan', title: w.name })),
-  ]);
+  try {
+    const [tasks, media, readings, ideas, reminders, projects, workoutPlans] = await Promise.all([
+      prisma.task.findMany({ where: { deletedAt: { not: null } }, include: { links: true, tags: true } }),
+      prisma.media.findMany({ where: { deletedAt: { not: null } }, include: { links: true } }),
+      prisma.reading.findMany({ where: { deletedAt: { not: null } }, include: { links: true } }),
+      prisma.idea.findMany({ where: { deletedAt: { not: null } }, include: { links: true, tags: true } }),
+      prisma.reminder.findMany({ where: { deletedAt: { not: null } } }),
+      prisma.project.findMany({ where: { deletedAt: { not: null } }, include: { links: true } }),
+      prisma.workoutPlan.findMany({ where: { deletedAt: { not: null } }, include: { exercises: true } }),
+    ]);
+    res.json([
+      ...tasks.map((t: any) => ({ ...t, entity: 'task' })),
+      ...media.map((m: any) => ({ ...m, entity: 'media' })),
+      ...readings.map((r: any) => ({ ...r, entity: 'reading' })),
+      ...ideas.map((i: any) => ({ ...i, entity: 'idea' })),
+      ...reminders.map((r: any) => ({ ...r, entity: 'reminder' })),
+      ...projects.map((p: any) => ({ ...p, entity: 'project' })),
+      ...workoutPlans.map((w: any) => ({ ...w, entity: 'workoutPlan', title: w.name })),
+    ]);
+  } catch (e) {
+    res.status(500).json({ message: 'Errore caricamento cestino', error: String(e) });
+  }
 });
 
 // Eliminazione definitiva di un singolo elemento dal cestino
@@ -457,11 +538,13 @@ app.post('/api/cestino/svuota', async (_req, res) => {
           ],
         },
       }),
+      prisma.task.updateMany({ where: { projectId: { in: projectIds } }, data: { projectId: null } }),
       prisma.task.deleteMany({ where: { id: { in: taskIds } } }),
       prisma.media.deleteMany({ where: { id: { in: mediaIds } } }),
       prisma.reading.deleteMany({ where: { id: { in: readingIds } } }),
       prisma.idea.deleteMany({ where: { id: { in: ideaIds } } }),
       prisma.reminder.deleteMany({ where: { deletedAt: { not: null } } }),
+      prisma.workoutSession.updateMany({ where: { planId: { in: planIds } }, data: { planId: null } }),
       prisma.workoutExercise.deleteMany({ where: { planId: { in: planIds } } }),
       prisma.workoutPlan.deleteMany({ where: { id: { in: planIds } } }),
       prisma.project.deleteMany({ where: { id: { in: projectIds } } }),
@@ -477,12 +560,16 @@ app.post('/api/cestino/svuota', async (_req, res) => {
 
 /** Schede con esercizi inclusi. */
 app.get('/api/workout-plans', async (_req, res) => {
-  const plans = await prisma.workoutPlan.findMany({
-    where: { deletedAt: null },
-    include: { exercises: { orderBy: { order: 'asc' } } },
-    orderBy: { createdAt: 'desc' },
-  });
-  res.json(plans);
+  try {
+    const plans = await prisma.workoutPlan.findMany({
+      where: { deletedAt: null },
+      include: { exercises: { orderBy: { order: 'asc' } } },
+      orderBy: { createdAt: 'desc' },
+    });
+    res.json(plans);
+  } catch (e) {
+    res.status(500).json({ message: 'Errore caricamento schede', error: String(e) });
+  }
 });
 
 /** Crea o aggiorna una scheda con i suoi esercizi (sostituzione completa). */
@@ -498,6 +585,8 @@ app.post('/api/workout-plans', async (req, res) => {
       restSeconds: e.restSeconds ? Math.max(0, Number(e.restSeconds)) : null,
       notes: e.notes ?? null,
       youtubeUrl: e.youtubeUrl ?? null,
+      imageUrl: e.imageUrl ?? null,
+      durationSeconds: e.durationSeconds ? Number(e.durationSeconds) : null,
       order: i,
     }));
     const plan = id
@@ -546,6 +635,8 @@ app.post('/api/workout-plans/:id/duplica', async (req, res) => {
             restSeconds: e.restSeconds,
             notes: e.notes,
             youtubeUrl: e.youtubeUrl,
+            imageUrl: e.imageUrl,
+            durationSeconds: e.durationSeconds,
             order: e.order,
           })),
         },
@@ -560,27 +651,47 @@ app.post('/api/workout-plans/:id/duplica', async (req, res) => {
 
 /** Registro allenamenti: lista sessioni recenti. */
 app.get('/api/workout-sessions', async (_req, res) => {
-  const sessions = await prisma.workoutSession.findMany({
-    include: { plan: { select: { name: true } } },
-    orderBy: { date: 'desc' },
-    take: 100,
-  });
-  res.json(sessions);
+  try {
+    const sessions = await prisma.workoutSession.findMany({
+      include: { plan: { select: { name: true } } },
+      orderBy: { date: 'desc' },
+      take: 100,
+    });
+    res.json(sessions);
+  } catch (e) {
+    res.status(500).json({ message: 'Errore caricamento sessioni', error: String(e) });
+  }
 });
 
 /** Statistiche: allenamenti completati nella settimana e nel mese correnti. */
 app.get('/api/workout-stats', async (_req, res) => {
-  const now = new Date();
-  const inizioSettimana = new Date(now);
-  inizioSettimana.setDate(now.getDate() - ((now.getDay() + 6) % 7)); // lunedì
-  inizioSettimana.setHours(0, 0, 0, 0);
-  const inizioMese = new Date(now.getFullYear(), now.getMonth(), 1);
+  try {
+    const now = new Date();
+    const inizioSettimana = new Date(now);
+    inizioSettimana.setDate(now.getDate() - ((now.getDay() + 6) % 7)); // lunedì
+    inizioSettimana.setHours(0, 0, 0, 0);
+    const inizioMese = new Date(now.getFullYear(), now.getMonth(), 1);
 
-  const [settimana, mese] = await Promise.all([
-    prisma.workoutSession.count({ where: { date: { gte: inizioSettimana } } }),
-    prisma.workoutSession.count({ where: { date: { gte: inizioMese } } }),
-  ]);
-  res.json({ settimana, mese });
+    const [settimana, mese] = await Promise.all([
+      prisma.workoutSession.count({ where: { date: { gte: inizioSettimana } } }),
+      prisma.workoutSession.count({ where: { date: { gte: inizioMese } } }),
+    ]);
+    res.json({ settimana, mese });
+  } catch (e) {
+    res.status(500).json({ message: 'Errore calcolo statistiche', error: String(e) });
+  }
+});
+
+/** Elimina direttamente una sessione registrata. */
+app.delete('/api/workout-sessions/:id', async (req, res) => {
+  try {
+    await prisma.workoutSession.delete({
+      where: { id: req.params.id },
+    });
+    res.json({ ok: true, id: req.params.id });
+  } catch (e) {
+    res.status(400).json({ message: 'Eliminazione sessione non riuscita', error: String(e) });
+  }
 });
 
 app.use('/api/workout-plans', crudRouter('workoutPlan', {}));
@@ -630,6 +741,7 @@ app.post('/api/media', async (req, res) => {
       rating: validaRating(data.rating),
       platform: data.platform ?? null,
       notes: data.notes ?? null,
+      coverUrl: data.coverUrl ?? null,
       completedAt:
         data.status === 'completato'
           ? data.completedAt
@@ -670,6 +782,7 @@ app.post('/api/readings', async (req, res) => {
       currentPage,
       rating: validaRating(data.rating),
       notes: data.notes ?? null,
+      coverUrl: data.coverUrl ?? null,
       completedAt:
         data.status === 'completato'
           ? data.completedAt
@@ -936,6 +1049,8 @@ app.post('/api/backup/import', async (req, res) => {
             restSeconds: e.restSeconds ?? null,
             notes: e.notes ?? null,
             youtubeUrl: e.youtubeUrl ?? null,
+            imageUrl: e.imageUrl ?? null,
+            durationSeconds: e.durationSeconds ?? null,
             order: e.order ?? 0,
           })),
         });
@@ -1025,6 +1140,7 @@ app.post('/api/backup/import', async (req, res) => {
             rating: m.rating ?? null,
             platform: m.platform ?? null,
             notes: m.notes ?? null,
+            coverUrl: m.coverUrl ?? null,
             completedAt: m.completedAt ? new Date(m.completedAt) : null,
             deletedAt: m.deletedAt ? new Date(m.deletedAt) : null,
             createdAt: m.createdAt ? new Date(m.createdAt) : new Date(),
@@ -1044,6 +1160,7 @@ app.post('/api/backup/import', async (req, res) => {
             currentPage: r.currentPage ?? null,
             rating: r.rating ?? null,
             notes: r.notes ?? null,
+            coverUrl: r.coverUrl ?? null,
             completedAt: r.completedAt ? new Date(r.completedAt) : null,
             deletedAt: r.deletedAt ? new Date(r.deletedAt) : null,
             createdAt: r.createdAt ? new Date(r.createdAt) : new Date(),
@@ -1088,6 +1205,46 @@ app.post('/api/backup/import', async (req, res) => {
   } catch (e) {
     res.status(500).json({ message: 'Errore durante il ripristino del backup', error: String(e) });
   }
+});
+
+// ---- Info rete locale per accesso rapido da smartphone ----
+app.get('/api/network-info', (_req, res) => {
+  const interfaces = os.networkInterfaces();
+  const candidates: { name: string; address: string; score: number }[] = [];
+
+  for (const [name, iface] of Object.entries(interfaces)) {
+    if (!iface) continue;
+    for (const alias of iface) {
+      if (alias.family === 'IPv4' && !alias.internal) {
+        const lowerName = name.toLowerCase();
+        const isVirtual =
+          lowerName.includes('vethernet') ||
+          lowerName.includes('wsl') ||
+          lowerName.includes('hyper-v') ||
+          lowerName.includes('virtualbox') ||
+          lowerName.includes('vmware') ||
+          alias.address.startsWith('192.168.56.');
+
+        let score = 0;
+        if (!isVirtual) score += 100;
+        if (lowerName.includes('wi-fi') || lowerName.includes('wifi') || lowerName.includes('wlan')) {
+          score += 50;
+        }
+        if (alias.address.startsWith('192.168.1.') || alias.address.startsWith('192.168.0.')) {
+          score += 20;
+        }
+        candidates.push({ name, address: alias.address, score });
+      }
+    }
+  }
+
+  candidates.sort((a, b) => b.score - a.score);
+  const addresses = candidates.map((c) => c.address);
+  res.json({
+    preferredAddress: addresses[0] || null,
+    addresses,
+    clientPort: 5173,
+  });
 });
 
 app.use((err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {

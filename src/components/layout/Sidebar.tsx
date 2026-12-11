@@ -1,4 +1,4 @@
-import { NavLink } from 'react-router-dom';
+import { Link, NavLink } from 'react-router-dom';
 import { useUiStore } from '@/store/uiStore';
 import { useDataStore } from '@/store/dataStore';
 import {
@@ -20,19 +20,18 @@ import {
 export function Sidebar() {
   const closeSidebar = useUiStore((s) => s.closeSidebar);
   const openSearch = useUiStore((s) => s.openSearch);
-  const { tasks, readings, reminders } = useDataStore();
+  const { tasks, reminders } = useDataStore();
 
   // Calcolo badge dinamici
   const todoCount = tasks.filter((t) => t.status !== 'completata').length;
-  const readingCount = readings.filter((r) => r.status === 'in_corso').length;
   const reminderCount = reminders.filter((r) => r.status === 'attivo').length;
 
   const NAV_CONFIG = [
-    { path: '/', label: 'Dashboard', icon: IconGrid, badge: '01' },
+    { path: '/', label: 'Dashboard', icon: IconGrid },
     { path: '/todo', label: 'To-Do', icon: IconCheckSquare, badge: todoCount > 0 ? (todoCount < 10 ? `0${todoCount}` : `${todoCount}`) : undefined },
     { path: '/palestra', label: 'Palestra', icon: IconDumbbell },
     { path: '/media', label: 'Media Tracker', icon: IconTv },
-    { path: '/letture', label: 'Letture', icon: IconBook, badge: readingCount > 0 ? `0${readingCount}` : undefined },
+    { path: '/letture', label: 'Letture', icon: IconBook },
     { path: '/idee', label: 'Idee', icon: IconLightbulb },
     { path: '/reminder', label: 'Reminder', icon: IconBell, badge: reminderCount > 0 ? `0${reminderCount}` : undefined },
     { path: '/progetti', label: 'Progetti', icon: IconFolder },
@@ -43,7 +42,11 @@ export function Sidebar() {
     <aside className="flex h-full w-64 shrink-0 flex-col border-r border-border-soft bg-surface-2 text-zinc-300 select-none">
       {/* Intestazione Brand & Status */}
       <div className="px-5 pt-5 pb-3">
-        <div className="flex items-center gap-2.5">
+        <Link
+          to="/"
+          onClick={closeSidebar}
+          className="flex items-center gap-2.5 w-fit hover:opacity-90 transition-opacity"
+        >
           <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-600 text-white shadow-md shadow-blue-600/30">
             <IconGrid className="h-4 w-4" />
           </div>
@@ -52,7 +55,7 @@ export function Sidebar() {
               MyLife <span className="text-blue-400">Hub</span>
             </h1>
           </div>
-        </div>
+        </Link>
 
         {/* Pill status locale */}
         <div className="mt-3 flex items-center gap-1.5 rounded-full border border-border-soft bg-surface-3/60 px-2.5 py-1 text-[11px] text-zinc-400 w-fit">
@@ -64,23 +67,18 @@ export function Sidebar() {
         </div>
       </div>
 
-      {/* Quick Search Button con scorciatoia ⌘K */}
+      {/* Quick Search Button */}
       <div className="px-3 py-2">
         <button
           onClick={() => {
             closeSidebar();
             openSearch();
           }}
-          className="group flex w-full items-center justify-between rounded-lg border border-border-soft bg-surface-3/70 px-3 py-2 text-xs text-zinc-400 transition-all hover:border-zinc-700 hover:bg-surface-3 hover:text-zinc-200"
+          className="group flex w-full items-center rounded-lg border border-border-soft bg-surface-3/70 px-3 py-2 text-xs text-zinc-400 transition-all hover:border-zinc-700 hover:bg-surface-3 hover:text-zinc-200"
         >
           <div className="flex items-center gap-2">
             <IconSearch className="h-3.5 w-3.5 text-zinc-400 group-hover:text-zinc-200" />
             <span className="text-xs">Quick search or action...</span>
-          </div>
-          <div className="flex items-center gap-1">
-            <kbd className="rounded bg-surface-2/80 px-1.5 py-0.5 text-[10px] font-mono text-zinc-400 border border-border-soft/60">
-              ⌘K
-            </kbd>
           </div>
         </button>
       </div>

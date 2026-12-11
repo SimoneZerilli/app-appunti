@@ -54,6 +54,7 @@ export interface Media {
   rating?: number | null;
   platform?: string | null;
   notes?: string | null;
+  coverUrl?: string | null;
   completedAt?: string | null;
   links: LinkItem[];
   deletedAt?: string | null;
@@ -70,6 +71,7 @@ export interface Reading {
   currentPage?: number | null;
   rating?: number | null;
   notes?: string | null;
+  coverUrl?: string | null;
   completedAt?: string | null;
   links: LinkItem[];
   deletedAt?: string | null;
@@ -130,6 +132,8 @@ export interface WorkoutExercise {
   reps: string;
   weight?: number | null;
   restSeconds?: number | null;
+  durationSeconds?: number | null;
+  imageUrl?: string | null;
   notes?: string | null;
   youtubeUrl?: string | null;
   order?: number;
@@ -176,6 +180,7 @@ export interface MediaItem {
   rating?: number | null;
   platform?: string | null;
   notes?: string | null;
+  coverUrl?: string | null;
   completedAt?: string | null;
   links?: LinkItem[];
   createdAt: string;
@@ -189,6 +194,7 @@ export interface MediaPayload {
   rating?: number | string | null;
   platform?: string | null;
   notes?: string | null;
+  coverUrl?: string | null;
 }
 
 // ---- Letture ----
@@ -203,6 +209,7 @@ export interface ReadingItem {
   currentPage?: number | null;
   rating?: number | null;
   notes?: string | null;
+  coverUrl?: string | null;
   completedAt?: string | null;
   links?: LinkItem[];
   createdAt: string;
@@ -218,6 +225,7 @@ export interface ReadingPayload {
   currentPage?: number | string | null;
   rating?: number | string | null;
   notes?: string | null;
+  coverUrl?: string | null;
 }
 
 // ---- Idee ----

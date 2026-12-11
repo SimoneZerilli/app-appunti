@@ -5,10 +5,9 @@ import { Input, Textarea, Label } from '@/components/ui/Fields';
 import { Modal } from '@/components/ui/Modal';
 import { EmptyState } from '@/components/ui/EmptyState';
 import {
-  isNotificationSupported,
   getNotificationPermission,
+  isNotificationSupported,
   requestNotificationPermission,
-  showReminderNotification,
 } from '@/lib/notifications';
 import type { ReminderItem } from '@/lib/types';
 
@@ -20,6 +19,13 @@ const ETICHETTA_RICORRENZA: Record<string, string> = {
   settimanale: 'Ogni settimana',
   mensile: 'Ogni mese',
 };
+
+function toLocalDateString(d: Date): string {
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
 
 function calcolaProssimaRicorrenza(dataIso: string, ricorrenza: string): string {
   const d = new Date(dataIso);
@@ -54,28 +60,6 @@ export function RemindersPage() {
     setNotifPermission(getNotificationPermission());
   }, [fetchReminders]);
 
-  // Controlla promemoria in scadenza per notifiche push locali
-  useEffect(() => {
-    if (notifPermission !== 'granted') return;
-    const interval = setInterval(() => {
-      const now = Date.now();
-      reminders.forEach((r) => {
-        if (r.status === 'attivo') {
-          const time = new Date(r.dueAt).getTime();
-          // Notifica se è entro l'ultimo minuto e non ancora notificato
-          if (time <= now && now - time < 60000) {
-            showReminderNotification(`⏰ Promemoria: ${r.title}`, {
-              body: r.description ?? 'È il momento per questa attività!',
-              tag: `reminder-${r.id}`,
-            });
-          }
-        }
-      });
-    }, 30000);
-
-    return () => clearInterval(interval);
-  }, [reminders, notifPermission]);
-
   const attivaNotifiche = async () => {
     const perm = await requestNotificationPermission();
     setNotifPermission(perm);
@@ -86,7 +70,7 @@ export function RemindersPage() {
     setTitolo(r?.title ?? '');
     setDescrizione(r?.description ?? '');
     const d = r?.dueAt ? new Date(r.dueAt) : null;
-    setData(d ? d.toISOString().slice(0, 10) : new Date().toISOString().slice(0, 10));
+    setData(d ? toLocalDateString(d) : toLocalDateString(new Date()));
     setOra(d ? d.toTimeString().slice(0, 5) : '09:00');
     setRicorrenza(r?.recurrence ?? 'mai');
     setModalOpen(true);
